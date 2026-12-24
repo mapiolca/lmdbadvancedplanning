@@ -1,0 +1,498 @@
+(() => {
+    'use strict';
+
+    function activate() {
+        const board = document.querySelector('#lmdb-planning');
+        if (!board) return;
+
+        const from = document.querySelector('#lmdb-from');
+        const grid = document.querySelector('#lmdb-grid');
+        const viewport = board.querySelector('.lmdb-scroll');
+        const status = document.querySelector('#lmdb-status');
+        const online = document.querySelector('#lmdb-online');
+        const save = document.querySelector('#lmdb-save');
+        const discard = document.querySelector('#lmdb-discard');
+        const conflict = document.querySelector('#lmdb-conflict');
+        const conflictMessage = document.querySelector('#lmdb-conflict-message');
+        const reload = document.querySelector('#lmdb-reload');
+        const dateFormat = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', weekday: 'short' });
+        const monthFormat = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+        const numberFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+        const client = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
+        const drafts = new Map();
+        const conflicts = new Set();
+        const invalid = new Set();
+        let tasks = [];
+        let members = [];
+        let token = '';
+        let busy = false;
+        let syncing = false;
+        let focusedTask = 0;
+        let network = Promise.resolve();
+        let presenceTimer;
+        let paintedFrom;
+        let hasSnapshot = false;
+
+        function el(tag, text, classes) {
+            const node = document.createElement(tag);
+            if (text !== undefined) node.textContent = text;
+            if (classes) node.className = classes;
+            return node;
+        }
+
+        function dayAt(date, count) {
+            const shifted = new Date(date + 'T00:00:00Z');
+            shifted.setUTCDate(shifted.getUTCDate() + count);
+            return shifted.toISOString().slice(0, 10);
+        }
+
+        function weekStart(date) {
+            const weekday = new Date(date + 'T00:00:00Z').getUTCDay();
+            return dayAt(date, -((weekday + 6) % 7));
+        }
+
+        function dates() {
+            return Array.from({ length: 28 }, (_, i) => dayAt(from.value, i));
+        }
+
+        function fitGrid() {
+            const pageTop = viewport.getBoundingClientRect().top + window.scrollY;
+            const height = Math.max(220, Math.floor(window.innerHeight - pageTop - 18));
+            viewport.style.setProperty('--lmdb-grid-height', height + 'px');
+        }
+
+        function weekend(date) {
+            const weekday = new Date(date + 'T00:00:00Z').getUTCDay();
+            return weekday === 0 || weekday === 6;
+        }
+
+        function draftFields(task) {
+            return drafts.get(task.id) || {
+                id: task.id, version: task.version, start: task.start, end: task.end,
+                required: task.required, days: {},
+            };
+        }
+
+        function planned(task, date) {
+            const draft = draftFields(task);
+            const override = Object.hasOwn(draft.days, date) ? draft.days[date] : task.days[date];
+            if (override !== null && override !== undefined) return { value: override, manual: true };
+            const start = draft.start || draft.end;
+            const end = draft.end || draft.start;
+            return { value: start && date >= start && date <= end && !weekend(date) ? draft.required : null, manual: false };
+        }
+
+        function showState(message) {
+            if (message !== undefined) status.textContent = message;
+            else if (drafts.size) status.textContent = drafts.size + (drafts.size === 1 ? ' tâche modifiée' : ' tâches modifiées');
+            else if (hasSnapshot) status.textContent = '';
+            const badDates = Array.from(drafts.values()).some(task => task.start && task.end && task.start > task.end);
+            if (badDates) status.textContent = 'La date de fin doit être égale ou postérieure à la date de début.';
+            else if (invalid.size) status.textContent = 'Les effectifs doivent être des nombres entiers positifs ou nuls.';
+            save.disabled = busy || !drafts.size || !!conflicts.size || !!invalid.size || badDates;
+            discard.disabled = busy || (!drafts.size && !invalid.size);
+            reload.disabled = busy;
+            conflict.hidden = !conflicts.size;
+            const names = Array.from(conflicts, id => tasks.find(task => task.id === id)?.ref || 'tâche ' + id);
+            conflictMessage.textContent = names.length
+                ? 'Modifications concurrentes sur ' + names.join(', ') + '. Le rechargement annule vos modifications sur ces tâches.'
+                : '';
+        }
+
+        function edit(task, prop, value, day) {
+            const draft = draftFields(task);
+            if (day) {
+                const original = task.days[day] ?? null;
+                if (value === original) delete draft.days[day];
+                else draft.days[day] = value;
+            } else {
+                draft[prop] = value;
+            }
+            if (!conflicts.has(task.id) && draft.start === task.start && draft.end === task.end &&
+                draft.required === task.required && !Object.keys(draft.days).length) {
+                drafts.delete(task.id);
+            } else {
+                drafts.set(task.id, draft);
+            }
+            updateCells();
+            showState();
+            schedulePresence();
+        }
+
+        function inputFor(task, prop, label, date) {
+            const input = el('input');
+            const field = draftFields(task);
+            const number = prop === 'required' || prop === 'day';
+            const invalidKey = task.id + ':' + (date || prop);
+            input.dataset.task = task.id;
+            input.type = number ? 'number' : 'date';
+            input.setAttribute('aria-label', label);
+            if (number) {
+                input.min = '0';
+                input.max = '2147483647';
+                input.step = '1';
+            }
+            if (date) {
+                input.dataset.day = date;
+                input.value = Object.hasOwn(field.days, date) ? field.days[date] ?? '' : task.days[date] ?? '';
+            } else {
+                input.value = field[prop] ?? '';
+            }
+            input.addEventListener('input', () => {
+                const value = input.value === '' ? null : number ? input.valueAsNumber : input.value;
+                if (!input.validity.valid || (number && value !== null && !Number.isInteger(value))) {
+                    input.setAttribute('aria-invalid', 'true');
+                    invalid.add(invalidKey);
+                    showState();
+                    return;
+                }
+                input.removeAttribute('aria-invalid');
+                invalid.delete(invalidKey);
+                edit(task, prop, value, date);
+            });
+            return input;
+        }
+
+        function cell(tag, text, colSpan, classes) {
+            const node = el(tag, text, classes);
+            if (colSpan) node.colSpan = colSpan;
+            if (tag === 'th') node.scope = 'col';
+            return node;
+        }
+
+        function header(days) {
+            const head = el('thead');
+            const months = el('tr');
+            months.append(cell('th', 'Chantier / tâche', 0, 'lmdb-fixed'));
+            months.append(cell('th', '', 0, 'lmdb-state'));
+            for (let i = 0; i < days.length;) {
+                const month = days[i].slice(0, 7);
+                let end = i + 1;
+                while (end < days.length && days[end].startsWith(month)) end++;
+                const label = cell('th', monthFormat.format(new Date(days[i])), end - i);
+                label.scope = 'colgroup';
+                months.append(label);
+                i = end;
+            }
+            const weekdays = el('tr');
+            const fields = cell('th', undefined, 0, 'lmdb-fixed');
+            const fieldLabels = el('span', undefined, 'lmdb-fields');
+            fieldLabels.append(...['Début', 'Fin', 'Requis'].map(label => el('span', label)));
+            fields.append(fieldLabels);
+            weekdays.append(fields);
+            weekdays.append(cell('th', 'Mesure', 0, 'lmdb-state'));
+            days.forEach(date => {
+                const classes = [weekend(date) ? 'lmdb-weekend' : '', date === board.dataset.today ? 'lmdb-today' : ''];
+                const column = cell('th', dateFormat.format(new Date(date)), 0, classes.join(' '));
+                column.title = date;
+                weekdays.append(column);
+            });
+            head.append(months, weekdays);
+            for (const [type, title] of [['planned', 'Effectif prévu · pers.'], ['actual', 'Temps réalisé · h']]) {
+                const row = el('tr', undefined, 'lmdb-totals');
+                row.append(cell('th', title, 0, 'lmdb-fixed'));
+                row.append(cell('td', '', 0, 'lmdb-state'));
+                days.forEach(date => {
+                    const total = cell('td', '—', 0, weekend(date) ? 'lmdb-weekend' : '');
+                    total.dataset.total = type;
+                    total.dataset.date = date;
+                    row.append(total);
+                });
+                head.append(row);
+            }
+            return head;
+        }
+
+        function taskRows(task, days) {
+            const plan = el('tr', undefined, 'lmdb-plan');
+            const actual = el('tr', undefined, 'lmdb-actual');
+            plan.dataset.row = task.id;
+            const title = cell('th', undefined, 0, 'lmdb-fixed lmdb-task');
+            title.scope = 'row';
+            title.rowSpan = 2;
+            const summary = el('div', undefined, 'lmdb-task-line');
+            const link = el('a', task.ref + ' · ' + task.label);
+            link.href = board.dataset.taskUrl + task.id;
+            link.title = link.textContent;
+            summary.append(link, el('span', '', 'lmdb-editors'));
+            const datesAndStaff = el('div', undefined, 'lmdb-fields');
+            for (const [prop, label] of [['start', 'Début'], ['end', 'Fin'], ['required', 'Requis']]) {
+                const field = el('div', undefined, 'lmdb-field');
+                field.title = label;
+                const value = typeof task[prop] === 'string' ? task[prop].slice(8) + '/' + task[prop].slice(5, 7) + '/' + task[prop].slice(0, 4) : task[prop];
+                field.append(task.editable ? inputFor(task, prop, label + ' · ' + task.ref) : el('span', value ?? '—'));
+                datesAndStaff.append(field);
+            }
+            title.append(summary, datesAndStaff);
+            plan.append(title);
+            const forecastLabel = cell('th', 'Prévu', 0, 'lmdb-state');
+            const actualLabel = cell('th', 'Réalisé', 0, 'lmdb-state');
+            forecastLabel.scope = 'row';
+            actualLabel.scope = 'row';
+            plan.append(forecastLabel);
+            actual.append(actualLabel);
+            for (const date of days) {
+                const classes = weekend(date) ? 'lmdb-weekend' : '';
+                const forecast = cell('td', undefined, 0, classes);
+                forecast.dataset.plan = date;
+                forecast.append(task.editable ? inputFor(task, 'day', task.ref + ' · Prévu le ' + date, date) : el('span'));
+                const spent = cell('td', task.actual[date] === undefined ? '—' : numberFormat.format(task.actual[date]), 0, classes);
+                spent.setAttribute('aria-label', task.ref + ' · Réalisé le ' + date + ' · ' + spent.textContent + ' h');
+                plan.append(forecast);
+                actual.append(spent);
+            }
+            return [plan, actual];
+        }
+
+        function render() {
+            const days = dates();
+            const body = el('tbody');
+            let project = null;
+            for (const task of tasks) {
+                if (task.project !== project) {
+                    const row = el('tr', undefined, 'lmdb-project');
+                    const title = cell('th', undefined, 0, 'lmdb-fixed');
+                    title.scope = 'row';
+                    const link = el('a', task.projectLabel);
+                    link.href = board.dataset.projectUrl + task.project;
+                    title.append(link);
+                    row.append(title, cell('td', '', 0, 'lmdb-state'), cell('td', '', days.length));
+                    body.append(row);
+                    project = task.project;
+                }
+                body.append(...taskRows(task, days));
+            }
+            if (!tasks.length) {
+                const row = el('tr');
+                row.append(cell('td', 'Aucune tâche sur ce planning.', days.length + 2));
+                body.append(row);
+            }
+            grid.replaceChildren(header(days), body);
+            paintedFrom = from.value;
+            updateCells();
+            showPresence();
+            fitGrid();
+        }
+
+        function updateCells() {
+            const totals = { planned: {}, actual: {} };
+            const byId = new Map(tasks.map(task => [task.id, task]));
+            for (const row of grid.querySelectorAll('[data-row]')) {
+                const id = Number(row.dataset.row);
+                const task = byId.get(id);
+                if (!task) continue;
+                row.classList.toggle('lmdb-row-conflict', conflicts.has(id));
+                row.classList.toggle('lmdb-draft', drafts.has(id));
+                for (const td of row.querySelectorAll('[data-plan]')) {
+                    const date = td.dataset.plan;
+                    const { value, manual } = planned(task, date);
+                    const control = td.firstElementChild;
+                    td.classList.toggle('lmdb-planned', value !== null && value > 0);
+                    td.classList.toggle('lmdb-override', manual);
+                    if (control.tagName === 'INPUT') control.placeholder = value === null ? '—' : String(value);
+                    else control.textContent = value === null ? '—' : numberFormat.format(value);
+                    if (value !== null) totals.planned[date] = (totals.planned[date] ?? 0) + value;
+                    if (task.actual[date] !== undefined) totals.actual[date] = (totals.actual[date] ?? 0) + task.actual[date];
+                }
+            }
+            for (const td of grid.querySelectorAll('[data-total]')) {
+                const value = totals[td.dataset.total][td.dataset.date];
+                td.textContent = value === undefined ? '—' : numberFormat.format(value);
+            }
+        }
+
+        function showPresence() {
+            online.textContent = members.length ? members.map(person => person.name + (person.you ? ' (vous)' : '')).join(' · ')
+                : 'Aucune présence signalée';
+            for (const row of grid.querySelectorAll('[data-row]')) {
+                const names = members.filter(person => !person.you && person.editing.includes(Number(row.dataset.row)))
+                    .map(person => person.name);
+                const note = row.querySelector('.lmdb-editors');
+                note.textContent = names.join(', ');
+                note.title = names.length ? 'En cours d’édition par ' + note.textContent : '';
+                note.setAttribute('aria-label', note.title);
+            }
+        }
+
+        async function request(op, params = {}) {
+            const url = new URL(board.dataset.api, window.location.href);
+            url.searchParams.set('from', from.value);
+            const options = { cache: 'no-store', signal: AbortSignal.timeout(12000) };
+            if (op) {
+                options.method = 'POST';
+                options.body = new URLSearchParams({ op, token, ...params });
+            }
+            const response = await fetch(url, options);
+            const data = await response.json().catch(() => ({}));
+            if (data.token) token = data.token;
+            if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) {
+                const error = new Error(data.error || 'Connexion au planning indisponible. Réessayez.');
+                error.conflicts = data.conflicts;
+                throw error;
+            }
+            return data;
+        }
+
+        function queued(work) {
+            const result = network.then(work);
+            network = result.catch(() => {});
+            return result;
+        }
+
+        function receive(data, period, force = false) {
+            members = data.presence;
+            if (period !== from.value) return;
+            const first = !hasSnapshot;
+            hasSnapshot = true;
+            const latest = new Map(data.tasks.map(task => [task.id, task.version]));
+            for (const [id, draft] of drafts) {
+                if (latest.get(id) !== draft.version) conflicts.add(id);
+            }
+            if (force || (document.activeElement?.tagName !== 'INPUT' || !grid.contains(document.activeElement)) && !invalid.size) {
+                tasks = data.tasks;
+                render();
+            } else {
+                showPresence();
+                updateCells();
+            }
+            showState(first || drafts.size || status.textContent === 'Chargement de la période…' ? undefined : status.textContent);
+        }
+
+        async function sync(force = false) {
+            if (syncing || busy) return;
+            syncing = true;
+            const period = from.value;
+            try {
+                const data = await queued(async () => {
+                    if (!token) await request();
+                    const editing = Array.from(new Set([...drafts.keys(), ...(focusedTask ? [focusedTask] : [])]));
+                    return request('presence', { client, editing: JSON.stringify(editing) });
+                });
+                receive(data, period, force);
+            } catch (error) {
+                token = '';
+                online.textContent = 'Présence momentanément indisponible';
+                if (!hasSnapshot || force) showState(error.message);
+            } finally {
+                syncing = false;
+                if (period !== from.value) void sync(true);
+            }
+        }
+
+        function schedulePresence() {
+            window.clearTimeout(presenceTimer);
+            presenceTimer = window.setTimeout(sync, 450);
+        }
+
+        function selectPeriod(value) {
+            if (!value || invalid.size || value < from.min || value > from.max) {
+                from.value = paintedFrom || weekStart(board.dataset.today);
+                return;
+            }
+            from.value = value;
+            if (paintedFrom !== value) {
+                grid.replaceChildren();
+                status.textContent = 'Chargement de la période…';
+            }
+            void sync(true);
+        }
+
+        save.addEventListener('click', async () => {
+            if (save.disabled) return;
+            busy = true;
+            grid.inert = true;
+            showState('Enregistrement…');
+            try {
+                const period = from.value;
+                await queued(async () => {
+                    await request();
+                    const data = await request('save', { changes: JSON.stringify(Array.from(drafts.values())) });
+                    if (!data.saved) throw new Error('L’enregistrement n’a pas été confirmé.');
+                });
+                drafts.clear();
+                conflicts.clear();
+                try {
+                    const data = await queued(() => request());
+                    receive(data, period, true);
+                    showState('Planning enregistré.');
+                } catch {
+                    grid.replaceChildren();
+                    showState('Planning enregistré. Reconnexion à la grille en cours.');
+                }
+            } catch (error) {
+                (error.conflicts || []).forEach(id => conflicts.add(id));
+                updateCells();
+                showState(error.message);
+            } finally {
+                grid.inert = false;
+                busy = false;
+                showState(status.textContent);
+                schedulePresence();
+            }
+        });
+
+        discard.addEventListener('click', () => {
+            drafts.clear();
+            conflicts.clear();
+            invalid.clear();
+            render();
+            showState();
+            void sync(true);
+        });
+        reload.addEventListener('click', async () => {
+            if (busy) return;
+            busy = true;
+            const period = from.value;
+            showState();
+            try {
+                const data = await queued(() => request());
+                for (const id of conflicts) {
+                    drafts.delete(id);
+                    for (const key of invalid) {
+                        if (key.startsWith(id + ':')) invalid.delete(key);
+                    }
+                }
+                conflicts.clear();
+                receive(data, period, true);
+                showState('Tâches rechargées.');
+            } catch (error) {
+                showState(error.message);
+            } finally {
+                busy = false;
+                showState(status.textContent);
+                schedulePresence();
+            }
+        });
+        grid.addEventListener('focusin', event => {
+            focusedTask = Number(event.target.dataset.task || 0);
+            schedulePresence();
+        });
+        grid.addEventListener('focusout', event => {
+            focusedTask = Number(event.relatedTarget?.dataset.task || 0);
+            schedulePresence();
+        });
+        from.addEventListener('change', () => {
+            if (busy || invalid.size || !from.validity.valid) from.value = paintedFrom || weekStart(board.dataset.today);
+            else selectPeriod(from.value);
+        });
+        board.querySelectorAll('[data-shift]').forEach(button => button.addEventListener('click', () => {
+            if (!busy) selectPeriod(dayAt(from.value, Number(button.dataset.shift)));
+        }));
+        document.querySelector('#lmdb-today').addEventListener('click', () => {
+            if (!busy) selectPeriod(weekStart(board.dataset.today));
+        });
+        window.addEventListener('beforeunload', event => {
+            if (drafts.size || invalid.size) event.preventDefault();
+        });
+        from.value = weekStart(board.dataset.today);
+        from.min = '1000-01-01';
+        from.max = '9999-12-04';
+        window.addEventListener('resize', fitGrid);
+        new ResizeObserver(fitGrid).observe(board);
+        void sync(true);
+        window.setInterval(sync, 12000);
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', activate, { once: true });
+    else activate();
+})();
