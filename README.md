@@ -1,0 +1,40 @@
+# LMDB Advanced Planning
+
+Module Dolibarr pour afficher et mettre à jour le planning journalier des chantiers et de leurs tâches. Il utilise les projets, tâches et temps passés Dolibarr. Il ne requiert aucun module métier supplémentaire.
+
+## Installation
+
+1. Copier le répertoire `lmdbadvancedplanning` sous `htdocs/custom/`.
+2. Activer **Projets** puis **LMDB Advanced Planning** dans **Configuration → Modules/Applications**. L’activation crée l’extrafield entier facultatif `lmdb_required_staff` dans les tâches.
+3. Ouvrir le bouton **Gantt** depuis un projet. Le module bascule automatiquement l’écran natif vers **Planning des chantiers**, également accessible depuis le menu **Projets**. La bascule conserve le projet et le mode de la vue.
+
+## Redirection côté serveur
+
+Pour effectuer la bascule avant le chargement de la page Dolibarr, ajouter l’une des règles ci-dessous. Appliquer la règle dans le site Dolibarr avant les règles génériques et adapter les chemins si Dolibarr est installé sous un préfixe.
+
+Sur Apache, dans le fichier `.htaccess` à la racine du site Dolibarr, avec `mod_rewrite` activé.
+
+```apache
+RewriteEngine On
+RewriteRule ^projet/ganttview\.php$ custom/lmdbadvancedplanning/planning.php [R=302,L]
+```
+
+Sur Nginx, dans le bloc `server` qui sert Dolibarr à la racine.
+
+```nginx
+location = /projet/ganttview.php {
+    return 302 /custom/lmdbadvancedplanning/planning.php$is_args$args;
+}
+```
+
+Pour revenir à la vue native, retirer la règle si elle est en place, puis désactiver le module. La route Gantt et le hook d’en-tête de Dolibarr 20, 22 et 23 ont été examinés pour préparer cette intégration. Le numéro de module `501730` est à vérifier dans le registre des modules propres à l’instance avant déploiement.
+
+## Utilisation
+
+Chaque tâche dispose de deux lignes sur une grille compacte de 28 jours. La première indique l’effectif prévu, la seconde indique les heures déjà saisies dans Dolibarr. Les en-têtes et les renseignements de la tâche restent visibles pendant le défilement. La hauteur de la grille s’adapte à la fenêtre.
+
+La grille permet de déplacer la période, de modifier les dates de la tâche et de saisir l’effectif requis. Cet effectif s’applique du lundi au vendredi dans la période de la tâche. Une saisie dans une case « Prévu » remplace la valeur du jour, y compris le week-end. Un zéro explicite neutralise la prévision du jour. Effacer la saisie rétablit l’effectif par défaut. Les saisies journalières explicites restent rattachées à leur date quand les dates de la tâche changent.
+
+**Enregistrer** applique le lot de modifications dans une transaction. Avant cela, les totaux se mettent à jour dans la grille. Les autres utilisateurs voient les valeurs enregistrées au prochain rafraîchissement. Les congés, la capacité disponible et les quantités « Vendu » ne sont pas calculés par cette version.
+
+La liste des présences se rafraîchit toutes les 12 secondes et indique aussi les tâches en cours d’édition. Une présence expire après 50 secondes. Si une tâche a changé depuis son ouverture, le serveur refuse le lot sans appliquer de modification. Le brouillon reste affiché. **Recharger les tâches en conflit** abandonne les changements locaux sur ces seules tâches et laisse les autres brouillons à enregistrer.
