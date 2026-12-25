@@ -203,6 +203,15 @@
             return head;
         }
 
+        function replaceContent(container, ...children) {
+            // Let jQuery UI dispose of open tooltips before removing their anchors.
+            if (typeof jQuery !== 'undefined') jQuery(container).empty();
+            container.replaceChildren(...children);
+            if (typeof initAjaxTooltips === 'function' && container.querySelector('.classforajaxtooltip')) {
+                initAjaxTooltips(container, board.dataset.root);
+            }
+        }
+
         function planningLink(html, label, fallback) {
             const template = document.createElement('template');
             template.innerHTML = html || '';
@@ -275,8 +284,7 @@
                 row.append(cell('td', 'Aucune tâche sur ce planning.', days.length + 2));
                 body.append(row);
             }
-            grid.replaceChildren(header(days), body);
-            if (typeof initAjaxTooltips === 'function') initAjaxTooltips(grid, board.dataset.root);
+            replaceContent(grid, header(days), body);
             paintedFrom = from.value;
             updateCells();
             showPresence();
@@ -324,8 +332,7 @@
             });
             // Keep keyboard focus on profile links across unchanged polls.
             if (!online.isEqualNode(presence)) {
-                online.replaceChildren(...presence.childNodes);
-                if (typeof initAjaxTooltips === 'function') initAjaxTooltips(online, board.dataset.root);
+                replaceContent(online, ...presence.childNodes);
             }
             for (const row of grid.querySelectorAll('[data-row]')) {
                 const names = members.filter(person => !person.you && person.editing.includes(Number(row.dataset.row)))
@@ -394,7 +401,7 @@
                 receive(data, period, force);
             } catch (error) {
                 token = '';
-                online.textContent = 'Présence momentanément indisponible';
+                replaceContent(online, 'Présence momentanément indisponible');
                 if (!hasSnapshot || force) showState(error.message);
             } finally {
                 syncing = false;
@@ -414,7 +421,7 @@
             }
             from.value = value;
             if (paintedFrom !== value) {
-                grid.replaceChildren();
+                replaceContent(grid);
                 status.textContent = 'Chargement de la période…';
             }
             void sync(true);
@@ -439,7 +446,7 @@
                     receive(data, period, true);
                     showState('Planning enregistré.');
                 } catch {
-                    grid.replaceChildren();
+                    replaceContent(grid);
                     showState('Planning enregistré. Reconnexion à la grille en cours.');
                 }
             } catch (error) {
