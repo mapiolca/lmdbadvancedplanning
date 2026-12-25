@@ -4,7 +4,9 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'GET') {
     define('NOTOKENRENEWAL', 1);
 }
-require __DIR__.'/../../main.inc.php';
+$res = @include __DIR__.'/../../main.inc.php';
+if (!$res) $res = @include __DIR__.'/../main.inc.php';
+if (!$res) exit;
 require_once __DIR__.'/class/planningboard.class.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -15,15 +17,32 @@ try {
         header('Allow: GET, POST');
         throw new RuntimeException('Méthode non autorisée.', 405);
     }
-    if ($method === 'POST' && (!is_string($_POST['token'] ?? null) || $_POST['token'] === ''
-        || !hash_equals((string) currentToken(), $_POST['token']))) {
+    $postedToken = GETPOST('token', 'alpha', 2);
+    if ($method === 'POST' && (!is_string($postedToken) || $postedToken === ''
+        || !hash_equals((string) currentToken(), $postedToken))) {
         throw new RuntimeException('La session du planning a changé.', 403);
     }
 
     $board = new LmdbPlanningBoard($db, $user, (int) $conf->entity, GETPOSTINT('id'), '', GETPOST('mode', 'aZ09') === 'mine');
     $result = array('token' => newToken());
     $op = GETPOST('op', 'aZ09');
-    if ($method === 'POST' && $op === 'save') {
+    if (in_array($op, ['agencyread', 'agencywrite'], true)) {
+        $langs->loadLangs(['projects', 'lmdbadvancedplanning@lmdbadvancedplanning']);
+        if ($method !== 'POST' || GETPOST('op', 'aZ09', 2) !== $op) throw new RuntimeException($langs->trans('LmdbAgencyInvalid'), 400);
+        $minutes = null;
+        if ($op === 'agencywrite') {
+            $raw = GETPOST('minutes', 'none', 2);
+            if (!is_string($raw) || !preg_match('/^[0-9]{1,6}$/D', $raw)) throw new RuntimeException($langs->trans('LmdbAgencyInvalid'), 400);
+            $minutes = (int) $raw;
+        }
+        try {
+            $result += $board->agencyTime(GETPOSTINT('task', 2), GETPOST('workday', 'alpha', 2), $minutes,
+                GETPOST('revision', 'aZ09', 2), $langs->transnoentities('LmdbAgency'));
+        } catch (RuntimeException $error) {
+            if (strpos($error->getMessage(), 'LmdbAgency') !== 0) throw $error;
+            throw new RuntimeException($langs->trans($error->getMessage()), $error->getCode() ?: 422);
+        }
+    } elseif ($method === 'POST' && $op === 'save') {
         $changes = json_decode((string) ($_POST['changes'] ?? ''), true);
         if (!is_array($changes)) {
             throw new RuntimeException('Modifications du planning invalides.', 400);

@@ -4,6 +4,8 @@ require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
 require_once DOL_DOCUMENT_ROOT.'/user/class/user.class.php';
 require_once DOL_DOCUMENT_ROOT.'/projet/class/task.class.php';
 
+require_once __DIR__.'/agencytime.class.php';
+
 class LmdbPlanningConflict extends RuntimeException
 {
     public $tasks;
@@ -119,10 +121,10 @@ class LmdbPlanningBoard
 
     private function taskRows(?array $ids = null, bool $lock = false): array
     {
-        $scope = 't.fk_projet IN ('.self::ids(array_keys($this->projects)).')'
-            .' AND t.entity IN ('.getEntity('project').')';
+        $scope = 't.fk_projet IN ('.$this->db->sanitize(self::ids(array_keys($this->projects))).')'
+            .' AND t.entity IN ('.$this->db->sanitize(getEntity('project')).')';
         if ($ids !== null) {
-            $scope .= ' AND t.rowid IN ('.self::ids($ids).')';
+            $scope .= ' AND t.rowid IN ('.$this->db->sanitize(self::ids($ids)).')';
         }
         if ($this->mine) {
             $scope .= ' AND EXISTS (SELECT 1 FROM '.MAIN_DB_PREFIX.'element_contact ec'
@@ -138,7 +140,7 @@ class LmdbPlanningBoard
         }
         $tasks = array();
         $sql = 'SELECT t.rowid, t.fk_projet, t.ref, t.label, t.dateo, t.datee,'
-            .' p.ref AS project_ref, p.title AS project_title, p.public AS project_public, e.lmdb_required_staff'
+            .' p.fk_statut AS project_status, p.entity AS project_entity, t.entity AS task_entity, p.ref AS project_ref, p.title AS project_title, p.public AS project_public, e.lmdb_required_staff'
             .' FROM '.$table.' t JOIN '.MAIN_DB_PREFIX.'projet p ON p.rowid = t.fk_projet'
             .' LEFT JOIN '.$table.'_extrafields e ON e.fk_object = t.rowid WHERE '.$scope
             .' ORDER BY p.ref, p.rowid, t.rang, t.rowid';
@@ -157,6 +159,10 @@ class LmdbPlanningBoard
                 'startTime' => $row->dateo,
                 'endTime' => $row->datee,
                 'required' => $row->lmdb_required_staff === null ? null : (int) $row->lmdb_required_staff,
+                'agency' => (int) $row->project_status === 1 && (int) $row->project_entity === $this->entity
+                    && (int) $row->task_entity === $this->entity && $this->projects[(int) $row->fk_projet]
+                    && !$this->user->socid && isModEnabled('projet') && getDolGlobalInt(LmdbAgencyTime::SETTING) > 0
+                    && $this->user->hasRight('projet', 'time') && $this->user->hasRight('projet', 'all', 'creer'),
                 'editable' => $this->projects[(int) $row->fk_projet],
                 'days' => array(),
             );
@@ -177,6 +183,44 @@ class LmdbPlanningBoard
         unset($task);
         return $tasks;
     }
+
+	/** @return array{employees:int,agency:int,revision:string,entry:int} */
+	public function agencyTime(int $id, string $date, ?int $minutes, string $revision, string $label): array
+	{
+		$user = $this->user;
+		$profile = getDolGlobalInt(LmdbAgencyTime::SETTING);
+		if (!$profile || $this->entity <= 0 || $user->socid || !isModEnabled('projet')
+			|| !$user->hasRight('projet', 'time') || !$user->hasRight('projet', 'all', 'creer')
+			|| $id <= 0 || !self::date($date) || $date < '1000-01-01') throw new RuntimeException('LmdbAgencyUnavailable', 403);
+		$db = $this->db;
+		if (!$db->begin()) throw new RuntimeException('LmdbAgencyRejected');
+		try {
+			$task = $this->taskRows([$id], true)[$id] ?? null;
+			if (!$task || !$task['agency']) throw new RuntimeException('LmdbAgencyUnavailable', 403);
+			$entity = $this->entity;
+			$account = $this->rows("SELECT rowid FROM ".MAIN_DB_PREFIX."user WHERE rowid=".$profile." AND entity=".$entity
+				." AND statut=0 AND admin=0 AND fk_soc IS NULL AND login='lmdb.interim.".$entity."' FOR UPDATE");
+			if (!$account) throw new RuntimeException('LmdbAgencyUnavailable', 403);
+			$sql = "SELECT e.rowid,e.fk_user,e.element_duration,e.note,e.invoice_id,e.invoice_line_id,e.intervention_id,e.intervention_line_id,e.fk_product,e.tms"
+				." FROM ".MAIN_DB_PREFIX."element_time e JOIN ".MAIN_DB_PREFIX."projet_task t ON t.rowid=e.fk_element"
+				." WHERE t.entity=".$entity." AND t.rowid=".$id." AND e.elementtype='task' AND e.element_date='".$db->escape($date)."' ORDER BY e.rowid FOR UPDATE";
+			$state = LmdbAgencyTime::split($this->rows($sql), $profile, $id, $date);
+			if ($minutes !== null) {
+				$native = new Task($db);
+				if ($native->fetch($id) <= 0 || (int) $native->fk_project !== $task['project'] || $native->fetchProject() <= 0
+					|| (int) $native->project->status !== 1 || (int) $native->project->entity !== $entity
+					|| $native->project->restrictedProjectArea($user, 'write') <= 0) throw new RuntimeException('LmdbAgencyUnavailable', 403);
+				LmdbAgencyTime::save($native, $user, $profile, $date, $state, $revision, $minutes, $label);
+				$state = LmdbAgencyTime::split($this->rows($sql), $profile, $id, $date);
+				if ($state['agency'] !== $minutes * 60) throw new RuntimeException('LmdbAgencyRejected', 422);
+			}
+			if (!$db->commit()) throw new RuntimeException('LmdbAgencyRejected');
+			return $state;
+		} catch (Throwable $e) {
+			$db->rollback();
+			throw $e;
+		}
+	}
 
     public function snapshot(string $first, string $last): array
     {

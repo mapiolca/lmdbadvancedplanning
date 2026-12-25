@@ -201,3 +201,8 @@ html.lmdb-lock-scroll, html.lmdb-lock-scroll body { overflow: hidden; }
 }
 #lmdb-planning:is(:fullscreen, .lmdb-expanded) .lmdb-help,
 #lmdb-planning:is(:fullscreen, .lmdb-expanded) .lmdb-header a { display: none; }
+.lmdb-actual [data-workday] { cursor: pointer; }
+.lmdb-actual [data-workday]:is(:focus-visible, :hover) { outline: 2px solid currentColor; outline-offset: -2px; }
+#lmdb-agency { border: 1px solid var(--colorbacktitle1, #ddd); border-radius: 6px; max-width: min(30rem, 90vw); }
+#lmdb-agency::backdrop { background: rgb(0 0 0 / 30%); }
+#lmdb-agency h2 { margin-top: 0; }

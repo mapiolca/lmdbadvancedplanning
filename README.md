@@ -52,3 +52,12 @@ Les projets de test privés sont regroupés par libellé identique, avec une tâ
 Le convertisseur local facultatif `scripts/compare.py` utilise openpyxl et les valeurs en cache du classeur. Il prend les chemins source et destination en arguments. Le fichier produit contient des données privées et doit rester hors Git. L’import de recette était ponctuel, sans point d’écriture permanent.
 
 Pour la recette sur Develop uniquement, les valeurs positives du réalisé ont aussi été converties en pointages fictifs sur les tâches importées. La convention retenue est de 39 h sur cinq jours, soit 28 080 secondes par jour-homme. Chaque cellule est arrondie à la seconde, puis répartie entre profils de test désactivés, à concurrence d’une journée par profil et par date. Les affectations sont fictives. Les zéros, les croix et les cellules vides ne génèrent aucun temps. La grille affiche des heures décimales et la comparaison conserve les jours-hommes du fichier. Aucun calcul de durée sur site ne repose sur ces pointages.
+
+## Intérim dans la grille
+
+Sur un projet ouvert de l’entité active, sélectionner une case Réalisé pour voir les heures salariés, saisir un volume d’intérim collectif en heures et minutes et consulter le total. La validation est immédiate, indépendante des prévisions en cours. Un zéro retire uniquement le pointage Intérim géré par le module. La saisie préserve les autres pointages. Un conflit nécessite de rouvrir la cellule.
+
+Un administrateur interne disposant des droits nécessaires peut créer une fois, sous la grille, le profil technique désactivé de son entité (droit de création des utilisateurs). La constante par entité LMDBADVANCEDPLANNING_AGENCY_USER conserve son identifiant. Aucun compte préexistant n’est réutilisé. Ne pas activer ce profil. Les anciennes données de test ne sont pas reclassées.
+
+Il faut pouvoir consulter le projet, saisir du temps et modifier tous les projets pour imputer des heures à un autre utilisateur. Les restrictions de date natives restent applicables. Les pointages multiples, liés à une facture, à une intervention, à un produit ou créés hors de cette fonction sont protégés. Le module appelle les méthodes de temps de la tâche avec leurs déclencheurs natifs. Aucune table supplémentaire.
+Test isolé avec doublures : `php test/agency.php`.

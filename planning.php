@@ -1,6 +1,8 @@
 <?php
 
-require __DIR__.'/../../main.inc.php';
+$res = @include __DIR__.'/../../main.inc.php';
+if (!$res) $res = @include __DIR__.'/../main.inc.php';
+if (!$res) exit;
 require_once __DIR__.'/class/planningboard.class.php';
 
 try {
@@ -18,11 +20,28 @@ $projectId = $board->projectId();
 $api = dol_buildpath('/lmdbadvancedplanning/api.php', 1).'?id='.$projectId.($mine ? '&mode=mine' : '');
 $list = DOL_URL_ROOT.'/projet/tasks.php'.($projectId ? '?id='.$projectId : '');
 $langs->load('lmdbadvancedplanning@lmdbadvancedplanning');
-llxHeader('', 'Planning des chantiers', '', '', 0, 0,
+$canProvision = isModEnabled('projet') && $user->admin && !$user->socid && $user->hasRight('user', 'user', 'write')
+	&& $user->hasRight('projet', 'all', 'creer') && $user->hasRight('projet', 'time') && !getDolGlobalInt(LmdbAgencyTime::SETTING);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+	$token = GETPOST('token', 'alpha', 2);
+	if (!$canProvision || !is_string($token) || !$token || !hash_equals((string) currentToken(), $token)
+		|| GETPOST('agency', 'alpha', 2) !== 'create' || GETPOSTINT('target', 2) !== (int) $conf->entity) accessforbidden();
+	try {
+		LmdbAgencyTime::provision($db, $conf, $user, $langs->transnoentities('LmdbAgency'));
+		setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
+	} catch (Throwable $e) {
+		setEventMessages($langs->trans('LmdbAgencyUnavailable'), null, 'errors');
+	}
+	header('Location: '.dol_buildpath('/lmdbadvancedplanning/planning.php', 1).'?id='.$projectId.($mine ? '&mode=mine' : ''));
+	exit;
+}
+llxHeader('', $langs->trans('LmdbPlanning'), '', '', 0, 0,
     array('/lmdbadvancedplanning/js/planning.js?v='.filemtime(__DIR__.'/js/planning.js')),
     array('/lmdbadvancedplanning/css/planning.css?v='.filemtime(__DIR__.'/css/planning.css')));
 ?>
 <section class="lmdb-planning" id="lmdb-planning"
+    data-agency="<?php echo dol_escape_htmltag($langs->transnoentities('LmdbAgency')); ?>"
+    data-clear="<?php echo dol_escape_htmltag($langs->transnoentities('LmdbAgencyClear')); ?>"
     data-root="<?php echo dol_escape_htmltag(DOL_URL_ROOT); ?>"
     data-api="<?php echo dol_escape_htmltag($api); ?>"
     data-today="<?php echo dol_print_date(dol_now(), '%Y-%m-%d', 'tzuser'); ?>">
@@ -65,6 +84,31 @@ llxHeader('', 'Planning des chantiers', '', '', 0, 0,
     </div>
     <p class="lmdb-help">L’effectif requis est repris les jours ouvrés de la tâche. Une valeur saisie dans une case « Prévu »
         le remplace pour ce jour. Effacez la case pour revenir à l’effectif par défaut. Les heures réalisées proviennent des temps saisis dans Dolibarr.</p>
+    <?php if ($canProvision) { ?>
+    <form method="post" id="lmdb-provision">
+        <input type="hidden" name="token" value="<?php echo newToken(); ?>">
+        <input type="hidden" name="target" value="<?php echo (int) $conf->entity; ?>">
+        <button class="button" type="submit" name="agency" value="create"><?php echo $langs->trans('LmdbAgencyCreate'); ?></button>
+    </form>
+    <?php } ?>
+    <dialog id="lmdb-agency" aria-labelledby="lmdb-agency-heading">
+        <form method="dialog">
+            <h2 id="lmdb-agency-heading"><?php echo $langs->trans('LmdbAgency'); ?></h2>
+            <p id="lmdb-agency-task"></p>
+            <table class="noborder centpercent">
+                <tr class="oddeven"><td><?php echo $langs->trans('LmdbEmployees'); ?></td><td class="right" id="lmdb-employees"></td></tr>
+                <tr class="oddeven"><td><label for="lmdb-hours"><?php echo $langs->trans('LmdbAgency'); ?></label></td>
+                    <td class="right"><input type="number" id="lmdb-hours" class="width50 right" min="0" max="9999" required> h
+                    <input type="number" id="lmdb-minutes" class="width50 right" aria-label="<?php echo $langs->trans('Minutes'); ?>" min="0" max="59" required> min</td></tr>
+                <tr class="liste_total"><td><?php echo $langs->trans('Total'); ?></td><td class="right" id="lmdb-worked"></td></tr>
+            </table>
+            <p class="warning" id="lmdb-agency-message" role="alert"></p>
+            <div class="center">
+                <button type="button" class="button button-cancel"><?php echo $langs->trans('Cancel'); ?></button>
+                <button type="submit" class="button button-save"><?php echo $langs->trans('Save'); ?></button>
+            </div>
+        </form>
+    </dialog>
     <noscript>Activez JavaScript pour afficher et modifier le planning.</noscript>
 </section>
 <?php

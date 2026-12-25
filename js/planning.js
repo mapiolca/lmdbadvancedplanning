@@ -257,11 +257,98 @@
                 forecast.append(task.editable ? inputFor(task, 'day', task.ref + ' · Prévu le ' + date, date) : el('span'));
                 const spent = cell('td', task.actual[date] === undefined ? '—' : numberFormat.format(task.actual[date]), 0, classes);
                 spent.setAttribute('aria-label', task.ref + ' · Réalisé le ' + date + ' · ' + spent.textContent + ' h');
+                if (task.agency) {
+                    spent.dataset.task = task.id;
+                    spent.dataset.workday = date;
+                    spent.title = board.dataset.agency;
+                    spent.tabIndex = 0;
+                    spent.setAttribute('role', 'button');
+                    spent.setAttribute('aria-label', task.label + ' · ' + new Date(date + 'T12:00:00').toLocaleDateString(document.documentElement.lang.replace('_','-') || undefined) + ' · ' + board.dataset.agency);
+                }
                 plan.append(forecast);
                 actual.append(spent);
             }
             return [plan, actual];
         }
+
+        const dialog = board.querySelector('#lmdb-agency');
+        const hours = dialog.querySelector('#lmdb-hours');
+        const minutes = dialog.querySelector('#lmdb-minutes');
+        const notice = dialog.querySelector('#lmdb-agency-message');
+        const saveHours = dialog.querySelector('.button-save');
+        let opened = null;
+        let writing = false;
+        const duration = seconds => Math.floor(seconds / 3600) + ' h ' +
+            String(Math.floor(seconds / 60) % 60).padStart(2, '0') +
+            (seconds % 60 ? ' min ' + seconds % 60 + ' s' : '');
+
+        function updateTime() {
+            if (!opened?.state || writing) return;
+            const valid = hours.validity.valid && minutes.validity.valid;
+            const value = hours.valueAsNumber * 60 + minutes.valueAsNumber;
+            saveHours.disabled = !valid || value * 60 === opened.state.agency;
+            notice.textContent = !value && valid && opened.state.agency ? board.dataset.clear : '';
+            dialog.querySelector('#lmdb-worked').textContent = valid ? duration(opened.state.employees + value * 60) : '—';
+        }
+
+        async function openTime(target) {
+            if (dialog.open || busy || invalid.size) return;
+            const current = { task: target.dataset.task, workday: target.dataset.workday };
+            opened = current;
+            dialog.querySelector('#lmdb-agency-task').textContent = target.getAttribute('aria-label');
+            hours.value = minutes.value = '';
+            hours.disabled = minutes.disabled = saveHours.disabled = true;
+            dialog.querySelector('#lmdb-employees').textContent = dialog.querySelector('#lmdb-worked').textContent = '—';
+            notice.textContent = '…';
+            dialog.showModal();
+            try {
+                const state = await queued(() => request('agencyread', current));
+                if (opened !== current) return;
+                current.state = state;
+                dialog.querySelector('#lmdb-employees').textContent = duration(state.employees);
+                hours.disabled = minutes.disabled = false;
+                hours.value = Math.floor(state.agency / 3600);
+                minutes.value = Math.floor(state.agency / 60) % 60;
+                updateTime();
+                hours.focus();
+                hours.select();
+            } catch (error) {
+                if (opened === current) notice.textContent = error.message;
+            }
+        }
+
+        grid.addEventListener('click', event => {
+            const target = event.target.closest('[data-workday]');
+            if (target) void openTime(target);
+        });
+        grid.addEventListener('keydown', event => {
+            if (event.target.dataset.workday && ['Enter', ' '].includes(event.key)) {
+                event.preventDefault();
+                void openTime(event.target);
+            }
+        });
+        dialog.addEventListener('input', updateTime);
+        dialog.addEventListener('close', () => { opened = null; });
+        dialog.addEventListener('cancel', event => { if (writing) event.preventDefault(); });
+        dialog.querySelector('.button-cancel').onclick = () => { if (!writing) dialog.close(); };
+        dialog.querySelector('form').onsubmit = async event => {
+            event.preventDefault();
+            if (writing || saveHours.disabled || !opened?.state) return;
+            const params = {task: opened.task, workday: opened.workday, revision: opened.state.revision,
+                minutes: hours.valueAsNumber * 60 + minutes.valueAsNumber};
+            writing = true;
+            saveHours.disabled = hours.disabled = minutes.disabled = true;
+            try {
+                await queued(() => request('agencywrite', params));
+                dialog.close();
+                await sync(true);
+            } catch (error) {
+                notice.textContent = error.message;
+                hours.disabled = minutes.disabled = false;
+            } finally {
+                writing = false;
+            }
+        };
 
         function render() {
             const days = dates();
@@ -354,7 +441,11 @@
             }
             const response = await fetch(url, options);
             const data = await response.json().catch(() => ({}));
-            if (data.token) token = data.token;
+            if (data.token) {
+                token = data.token;
+                const provisionToken = board.querySelector('#lmdb-provision input[name=token]');
+                if (provisionToken) provisionToken.value = token;
+            }
             if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) {
                 const error = new Error(data.error || 'Connexion au planning indisponible. Réessayez.');
                 error.conflicts = data.conflicts;
@@ -378,7 +469,7 @@
             for (const [id, draft] of drafts) {
                 if (latest.get(id) !== draft.version) conflicts.add(id);
             }
-            if (force || (document.activeElement?.tagName !== 'INPUT' || !grid.contains(document.activeElement)) && !invalid.size) {
+            if (force || (!document.activeElement?.dataset.workday && (document.activeElement?.tagName !== 'INPUT' || !grid.contains(document.activeElement))) && !invalid.size) {
                 tasks = data.tasks;
                 render();
             } else {
@@ -389,7 +480,7 @@
         }
 
         async function sync(force = false) {
-            if (syncing || busy) return;
+            if (syncing || busy || dialog.open) return;
             syncing = true;
             const period = from.value;
             try {
@@ -545,7 +636,7 @@
         });
         if (fullscreen) document.addEventListener('fullscreenchange', updateFullscreen);
         document.addEventListener('keydown', event => {
-            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            if (dialog.open || event.key !== 'Escape' || event.defaultPrevented) return;
             if (board.classList.contains('lmdb-expanded')) toggleWindowMode();
             else if (document.fullscreenElement === board) void document.exitFullscreen();
         });
