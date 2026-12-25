@@ -17,8 +17,6 @@ try {
 $projectId = $board->projectId();
 $api = dol_buildpath('/lmdbadvancedplanning/api.php', 1).'?id='.$projectId.($mine ? '&mode=mine' : '');
 $list = DOL_URL_ROOT.'/projet/tasks.php'.($projectId ? '?id='.$projectId : '');
-$taskUrl = DOL_URL_ROOT.'/projet/tasks/task.php?id=';
-$projectUrl = DOL_URL_ROOT.'/projet/card.php?id=';
 $langs->load('lmdbadvancedplanning@lmdbadvancedplanning');
 llxHeader('', 'Planning des chantiers', '', '', 0, 0,
     array('/lmdbadvancedplanning/js/planning.js?v='.filemtime(__DIR__.'/js/planning.js')),
@@ -26,8 +24,6 @@ llxHeader('', 'Planning des chantiers', '', '', 0, 0,
 ?>
 <section class="lmdb-planning" id="lmdb-planning"
     data-api="<?php echo dol_escape_htmltag($api); ?>"
-    data-task-url="<?php echo dol_escape_htmltag($taskUrl); ?>"
-    data-project-url="<?php echo dol_escape_htmltag($projectUrl); ?>"
     data-today="<?php echo dol_print_date(dol_now(), '%Y-%m-%d', 'tzuser'); ?>">
     <header class="lmdb-header">
         <h1>Planning des chantiers</h1>

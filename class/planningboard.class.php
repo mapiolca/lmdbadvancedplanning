@@ -146,6 +146,8 @@ class LmdbPlanningBoard
             $tasks[(int) $row->rowid] = array(
                 'id' => (int) $row->rowid,
                 'project' => (int) $row->fk_projet,
+                'projectRef' => $row->project_ref,
+                'projectTitle' => $row->project_title,
                 'projectLabel' => trim($row->project_ref.' · '.$row->project_title),
                 'ref' => $row->ref,
                 'label' => $row->label,
@@ -178,7 +180,21 @@ class LmdbPlanningBoard
     public function snapshot(string $first, string $last): array
     {
         $tasks = $this->taskRows();
+        $projectLinks = array();
         foreach ($tasks as &$task) {
+            // Build links only for the authorised snapshot, outside the save transaction.
+            if (!isset($projectLinks[$task['project']])) {
+                $project = new Project($this->db);
+                $project->id = $task['project'];
+                $project->ref = dol_escape_htmltag((string) $task['projectRef']);
+                $projectLinks[$project->id] = $project->getNomUrl(0, '', 0, '', ' - ', 1, 0);
+            }
+            $task['projectHtml'] = $projectLinks[$task['project']];
+            $item = new Task($this->db);
+            $item->id = $task['id'];
+            $item->fk_project = $task['project'];
+            $item->ref = dol_escape_htmltag((string) $task['ref']);
+            $task['taskHtml'] = $item->getNomUrl(0, '', 'task', 0, ' - ', 1, 0);
             unset($task['startTime'], $task['endTime']);
             $task['days'] = (object) array_filter($task['days'], static function ($date) use ($first, $last) {
                 return $date >= $first && $date <= $last;
