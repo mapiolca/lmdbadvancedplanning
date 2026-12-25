@@ -492,6 +492,38 @@
         document.querySelector('#lmdb-today').addEventListener('click', () => {
             if (!busy) selectPeriod(weekStart(board.dataset.today));
         });
+        const fullscreen = board.querySelector('#lmdb-fullscreen');
+        const enterLabel = fullscreen?.textContent;
+        function updateFullscreen() {
+            const expanded = document.fullscreenElement === board || board.classList.contains('lmdb-expanded');
+            fullscreen.textContent = expanded ? fullscreen.dataset.exit : enterLabel;
+            requestAnimationFrame(fitGrid);
+        }
+
+        function toggleWindowMode() {
+            const expanded = board.classList.toggle('lmdb-expanded');
+            document.documentElement.classList.toggle('lmdb-lock-scroll', expanded);
+            updateFullscreen();
+        }
+
+        fullscreen?.addEventListener('click', async () => {
+            if (document.fullscreenElement === board) {
+                await document.exitFullscreen();
+            } else if (board.classList.contains('lmdb-expanded') || !document.fullscreenEnabled) {
+                toggleWindowMode();
+            } else {
+                try {
+                    await board.requestFullscreen();
+                } catch {
+                    // Embedded browsers may deny native fullscreen.
+                    toggleWindowMode();
+                }
+            }
+        });
+        if (fullscreen) document.addEventListener('fullscreenchange', updateFullscreen);
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && board.classList.contains('lmdb-expanded')) toggleWindowMode();
+        });
         window.addEventListener('beforeunload', event => {
             if (drafts.size || invalid.size) event.preventDefault();
         });

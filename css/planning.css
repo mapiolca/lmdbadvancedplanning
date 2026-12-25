@@ -162,3 +162,22 @@
         --lmdb-conflict: #632f2b;
     }
 }
+
+.lmdb-header .button { margin: 0; padding-block: .2rem; }
+html.lmdb-lock-scroll, html.lmdb-lock-scroll body { overflow: hidden; }
+.lmdb-planning.lmdb-expanded { position: fixed; inset: 0; z-index: 100000; }
+.lmdb-planning:is(:fullscreen, .lmdb-expanded) {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: var(--lmdb-bg);
+    padding: .6rem;
+    overflow: auto;
+}
+.lmdb-planning:is(:fullscreen, .lmdb-expanded) .lmdb-scroll {
+    flex: 1 0 8rem;
+    max-height: none;
+    box-sizing: border-box;
+}
+.lmdb-planning:is(:fullscreen, .lmdb-expanded) .lmdb-help,
+.lmdb-planning:is(:fullscreen, .lmdb-expanded) .lmdb-header a { display: none; }

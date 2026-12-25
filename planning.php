@@ -19,6 +19,7 @@ $api = dol_buildpath('/lmdbadvancedplanning/api.php', 1).'?id='.$projectId.($min
 $list = DOL_URL_ROOT.'/projet/tasks.php'.($projectId ? '?id='.$projectId : '');
 $taskUrl = DOL_URL_ROOT.'/projet/tasks/task.php?id=';
 $projectUrl = DOL_URL_ROOT.'/projet/card.php?id=';
+$langs->load('lmdbadvancedplanning@lmdbadvancedplanning');
 llxHeader('', 'Planning des chantiers', '', '', 0, 0,
     array('/lmdbadvancedplanning/js/planning.js'), array('/lmdbadvancedplanning/css/planning.css'));
 ?>
@@ -29,7 +30,11 @@ llxHeader('', 'Planning des chantiers', '', '', 0, 0,
     data-today="<?php echo dol_print_date(dol_now(), '%Y-%m-%d', 'tzuser'); ?>">
     <header class="lmdb-header">
         <h1>Planning des chantiers</h1>
-        <a href="<?php echo dol_escape_htmltag($list); ?>">Liste des tâches</a>
+        <div class="lmdb-actions">
+            <a href="<?php echo dol_escape_htmltag($list); ?>">Liste des tâches</a>
+            <button type="button" class="button" id="lmdb-fullscreen" aria-controls="lmdb-planning"
+                data-exit="<?php echo dol_escape_htmltag($langs->transnoentities('LmdbPlanningExitFullscreen')); ?>"><?php echo $langs->trans('LmdbPlanningFullscreen'); ?></button>
+        </div>
     </header>
     <div class="lmdb-toolbar">
         <div class="lmdb-period" aria-label="Période affichée">

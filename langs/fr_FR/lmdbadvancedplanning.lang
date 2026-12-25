@@ -2,3 +2,5 @@ ModuleLmdbAdvancedPlanningName=LMDB Advanced Planning
 ModuleLmdbAdvancedPlanningDesc=Planning journalier des tâches Dolibarr
 LmdbPlanning=Planning des chantiers
 LmdbRequiredStaff=Effectif requis
+LmdbPlanningFullscreen=Plein écran
+LmdbPlanningExitFullscreen=Quitter le plein écran
