@@ -26,7 +26,7 @@ llxHeader('', 'Planning des chantiers', '', '', 0, 0,
     data-api="<?php echo dol_escape_htmltag($api); ?>"
     data-today="<?php echo dol_print_date(dol_now(), '%Y-%m-%d', 'tzuser'); ?>">
     <header class="lmdb-header">
-        <h1>Planning des chantiers</h1>
+        <h1><?php echo img_picto('', 'project', 'class="pictofixedwidth"').$langs->trans('LmdbPlanning'); ?></h1>
         <div class="lmdb-actions">
             <a href="<?php echo dol_escape_htmltag($list); ?>">Liste des tâches</a>
             <button type="button" class="button lmdb-icon" id="lmdb-fullscreen" aria-controls="lmdb-planning"

@@ -1,12 +1,12 @@
 .lmdb-planning {
-    --lmdb-border: #b7c5ca;
+    --lmdb-border: var(--colorboxstatsborder, #ddd);
     --lmdb-bg: #fff;
-    --lmdb-ink: #1d2c35;
-    --lmdb-heading: #edf3f4;
-    --lmdb-weekend: #f0f2f4;
+    --lmdb-ink: var(--colortext, #333);
+    --lmdb-heading: var(--colorbackgrey, #f6f6f6);
+    --lmdb-weekend: #eeeef2;
     --lmdb-plan: #cff0df;
     --lmdb-actual: #edf4fd;
-    --lmdb-accent: #18665b;
+    --lmdb-accent: var(--colortextlink, #234);
     --lmdb-draft: #f9edd8;
     --lmdb-conflict: #fce4e0;
     --lmdb-task-width: 15.25rem;
@@ -24,7 +24,7 @@
 
 .lmdb-header, .lmdb-toolbar { justify-content: space-between; }
 .lmdb-header h1 { margin: .1rem 0 .45rem; font-size: 1.25rem; }
-.lmdb-header a, .lmdb-grid a { color: var(--lmdb-accent); }
+.lmdb-header h1 { color: var(--colortexttitlenotab, var(--lmdb-ink)); }
 .lmdb-toolbar { margin-bottom: .25rem; }
 #lmdb-planning button.button {
     margin: 0;
@@ -84,6 +84,18 @@
 }
 
 .lmdb-grid th { background: var(--lmdb-heading); }
+.lmdb-grid thead .liste_titre th {
+    background: var(--colorbacktitle1, var(--lmdb-heading));
+    color: var(--colortexttitle, var(--lmdb-ink));
+    height: 19px;
+    padding-block: 1px;
+    font: inherit;
+    font-weight: 600;
+}
+.lmdb-grid thead .liste_titre th.lmdb-weekend { background: var(--lmdb-weekend); color: var(--lmdb-ink); }
+.lmdb-grid .lmdb-project > * { background: var(--colorbacklinebreak, var(--lmdb-heading)); }
+.lmdb-grid .lmdb-project a { font-weight: 600; }
+.lmdb-grid tbody .lmdb-state { font-weight: 400; }
 .lmdb-grid th.lmdb-fixed {
     position: sticky;
     left: 0;
@@ -105,7 +117,7 @@
 }
 .lmdb-grid thead th.lmdb-fixed, .lmdb-grid thead .lmdb-state { z-index: 4; }
 .lmdb-totals td { background: var(--lmdb-heading); font-weight: 600; }
-.lmdb-project th, .lmdb-project td { background: var(--lmdb-heading); text-align: left; }
+.lmdb-project th, .lmdb-project td { text-align: left; }
 .lmdb-project a, .lmdb-task-line a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lmdb-task-line { display: flex; align-items: baseline; gap: .25rem; min-width: 0; }
 .lmdb-task-line a { flex: 1; min-width: 0; }

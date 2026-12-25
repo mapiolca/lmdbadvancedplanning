@@ -162,7 +162,7 @@
 
         function header(days) {
             const head = el('thead');
-            const months = el('tr');
+            const months = el('tr', undefined, 'liste_titre');
             months.append(cell('th', 'Chantier / tâche', 0, 'lmdb-fixed'));
             months.append(cell('th', '', 0, 'lmdb-state'));
             for (let i = 0; i < days.length;) {
@@ -174,7 +174,7 @@
                 months.append(label);
                 i = end;
             }
-            const weekdays = el('tr');
+            const weekdays = el('tr', undefined, 'liste_titre');
             const fields = cell('th', undefined, 0, 'lmdb-fixed');
             const fieldLabels = el('span', undefined, 'lmdb-fields');
             fieldLabels.append(...['Début', 'Fin', 'Requis'].map(label => el('span', label)));
