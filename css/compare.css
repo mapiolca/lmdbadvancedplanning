@@ -1,0 +1,14 @@
+#lmdb-compare {color-scheme:only light; color:#263847; background:white}
+#lmdb-compare nav {display:flex; gap:1em; flex-wrap:wrap; align-items:center}
+#lmdb-compare .div-table-responsive-no-min {max-height:calc(100vh - 220px); overflow:auto}
+#lmdb-compare table {border-spacing:0; border-collapse:separate; font-size:12px}
+#lmdb-compare td,#lmdb-compare th {padding:2px 4px; white-space:nowrap; min-width:28px; text-align:center; border-right:1px solid #d5dee4; border-bottom:1px solid #d5dee4}
+#lmdb-compare th:first-child {position:sticky; left:0; z-index:2; text-align:left; max-width:245px; min-width:210px; overflow:hidden; text-overflow:ellipsis; background:#f2f6f7}
+#lmdb-compare thead th {position:sticky; top:0; z-index:3; background:#e2ebed}
+#lmdb-compare thead th:first-child {z-index:4}
+#lmdb-compare .weekend {background:#f1f2f5}
+#lmdb-compare .planned .filled {background:#d2ede6; color:#074d43; font-weight:bold}
+#lmdb-compare .actual {background:#f5f9ff}
+#lmdb-compare .actual .filled {background:#d5e6fb;color:#123963}
+#lmdb-compare .changed {background:#ffe5a8}
+#lmdb-compare .annotated {text-decoration:underline dotted; cursor:help}
