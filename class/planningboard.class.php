@@ -1,6 +1,7 @@
 <?php
 
 require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
+require_once DOL_DOCUMENT_ROOT.'/user/class/user.class.php';
 require_once DOL_DOCUMENT_ROOT.'/projet/class/task.class.php';
 
 class LmdbPlanningConflict extends RuntimeException
@@ -224,7 +225,7 @@ class LmdbPlanningBoard
     private function participants(array $ids): array
     {
         $boards = $this->project ? array(0, $this->project) : array_merge(array(0), array_keys($this->projects));
-        $sql = 'SELECT p.fk_user, p.board_id, u.firstname, u.lastname, u.login, p.editing FROM '.MAIN_DB_PREFIX.'lmdbplanning_presence p'
+        $sql = 'SELECT p.fk_user, p.board_id, u.firstname, u.lastname, u.login, u.photo, u.gender, u.statut, u.entity, p.editing FROM '.MAIN_DB_PREFIX.'lmdbplanning_presence p'
             .' JOIN '.MAIN_DB_PREFIX.'user u ON u.rowid = p.fk_user WHERE p.entity = '.$this->entity
             .' AND p.board_id IN ('.self::ids($boards).') AND p.seen_at >= '.(time() - 50).' ORDER BY u.lastname, u.firstname, u.login';
         $active = array();
@@ -234,11 +235,30 @@ class LmdbPlanningBoard
             if ($this->project && !(int) $row->board_id && !$editing) {
                 continue;
             }
-            $active[$id] = array(
-                'name' => trim($row->firstname.' '.$row->lastname) ?: $row->login,
-                'you' => $id === (int) $this->user->id,
-                'editing' => array_values(array_unique(array_merge($active[$id]['editing'] ?? array(), $editing))),
-            );
+            if (!isset($active[$id])) {
+                $you = $id === (int) $this->user->id;
+                $link = '';
+                if ($you || (!$this->user->socid && $this->user->hasRight('user', 'user', 'read')
+                    && in_array((int) $row->entity, array(0, $this->entity), true))) {
+                    $participant = new User($this->db);
+                    $participant->id = $id;
+                    $participant->entity = (int) $row->entity;
+                    $participant->firstname = (string) $row->firstname;
+                    $participant->lastname = (string) $row->lastname;
+                    $participant->login = $row->login;
+                    $participant->photo = (string) $row->photo;
+                    $participant->gender = (string) $row->gender;
+                    $participant->status = (int) $row->statut;
+                    $link = $participant->getNomUrl(-1, '', 0, 1, 0, 0, trim($participant->firstname.$participant->lastname) === '' ? 'login' : '');
+                }
+                $active[$id] = array(
+                    'name' => trim($row->firstname.' '.$row->lastname) ?: $row->login,
+                    'userHtml' => $link,
+                    'you' => $you,
+                    'editing' => array(),
+                );
+            }
+            $active[$id]['editing'] = array_values(array_unique(array_merge($active[$id]['editing'], $editing)));
         }
         return array_values($active);
     }

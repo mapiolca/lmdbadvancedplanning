@@ -302,8 +302,19 @@
         }
 
         function showPresence() {
-            online.textContent = members.length ? members.map(person => person.name + (person.you ? ' (vous)' : '')).join(' · ')
-                : 'Aucune présence signalée';
+            const presence = online.cloneNode(false);
+            if (!members.length) presence.append('Aucune présence signalée');
+            members.forEach((person, index) => {
+                if (index) presence.append(' · ');
+                const member = document.createElement('span');
+                // Only Dolibarr's server-rendered User::getNomUrl markup is HTML.
+                if (person.userHtml) member.innerHTML = person.userHtml;
+                else member.textContent = person.name;
+                if (person.you) member.append(' (vous)');
+                presence.append(member);
+            });
+            // Keep keyboard focus on profile links across unchanged polls.
+            if (!online.isEqualNode(presence)) online.replaceChildren(...presence.childNodes);
             for (const row of grid.querySelectorAll('[data-row]')) {
                 const names = members.filter(person => !person.you && person.editing.includes(Number(row.dataset.row)))
                     .map(person => person.name);
