@@ -6,6 +6,23 @@
         const cfg = JSON.parse(root.dataset.config);
         root.removeAttribute('data-config');
         const t = key => cfg.text[key] || key;
+        const locale = document.documentElement.lang.replace('_','-') || undefined;
+        const score = new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1});
+        const dateLabel = iso => new Date(iso+'T12:00:00').toLocaleDateString(locale);
+        function confirmReplace(apply) {
+            const $ = window.jQuery;
+            if (!$?.fn.dialog) {
+                if (window.confirm(t('replace'))) apply();
+                return;
+            }
+            const dialog = $(elem('div',t('replace'))).dialog({
+                modal:true, title:t('manual'), close(){ dialog.dialog('destroy').remove(); },
+                buttons:[
+                    {text:t('no'),click(){ dialog.dialog('close'); }},
+                    {text:t('yes'),click(){ dialog.dialog('close'); apply(); }}
+                ]
+            });
+        }
         const clone = obj => JSON.parse(JSON.stringify(obj));
         const minute = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
         const hours = n => Math.floor(n / 60) + ' h ' + String(n % 60).padStart(2, '0');
@@ -32,6 +49,7 @@
             const tr = grid.createTHead().insertRow();
             tr.className = 'liste_titre';
             labels.forEach(label => tr.append(elem('th', label)));
+            wrap.tabIndex=0;
             wrap.append(grid);
             parent.append(wrap);
             const body = grid.createTBody();
@@ -104,10 +122,12 @@
         }
         const options = () => Object.fromEntries(day.jobs.map(j=>[j.id,j.name]));
         function drawEditor(open = '') {
+            const $ = window.jQuery;
+            if ($?.fn.select2) $(editor).find('select.select2-hidden-accessible').select2('destroy');
             editor.replaceChildren();
             const top = group(editor,elem('strong',demo ? t('demo') : t('manual'),'badge badge-status4'),
                 elem('span', t('notice')+' · '+day.timezone),
-                button(t('reset'),()=>reset(true)), button(t('blank'),()=>reset(false)));
+                button(t('reset'),()=>confirmReplace(()=>reset(true))), button(t('blank'),()=>confirmReplace(()=>reset(false))));
             top.classList.add('lr-top');
             const controls = group(editor,field(t('date'),day,'date','date'),field(t('depot'),day,'depot'),
                 field(t('start'),day,'start','time'),field(t('end'),day,'end','time'),
@@ -135,7 +155,7 @@
                 const box = details(jobs,job.name+' · '+job.place+' · '+(job.duration ? job.duration+' min' : t('duration')),open==='V'+job.id);
                 const edit = ()=>drawEditor('V'+job.id);
                 group(box,field(t('name'),job,'name'),field(t('place'),job,'place'),
-                    field(t('status'),job,'status','text',['due','urgent','upcoming','ineligible']),
+                    field(t('status'),job,'status','text',{due:t('dueStatus'),urgent:t('urgent'),upcoming:t('upcoming'),ineligible:t('ineligible')}),
                     field(t('dateDue'),job,'due','date'),field(t('fixed'),job,'lock','time'),
                     field(t('minutes'),job,'duration','number'),field(t('prep'),job,'prep','number'),
                     field(t('confidence'),job,'confidence','text',['manual','low','medium','high']),toggle(t('isolated'),job,'isolated'));
@@ -182,9 +202,13 @@
                 line.append(elem('span',t('confirmFree')),toggle(t('verified'),slot,'verified'));
             });
             later.append(button(t('addSlot'),()=>{if(day.jobs.length){day.alternatives.push({id:day.jobs[0].id,a:day.start,b:day.end,weather:'unknown',verified:false});drawEditor('reports');}}));
+            if ($?.fn.select2) {
+                $(editor).find('select').each(function () {
+                    $(this).select2({width:'11em',minimumResultsForSearch:8});
+                });
+            }
         }
         function reset(example) {
-            if (!window.confirm(t('replace'))) return;
             const mode = day.mode;
             demo = example; manual = null;
             day = clone(cfg.demo);day.mode=mode;
@@ -194,6 +218,7 @@
         function schedule(ms = 80) {
             revision++;
             clearTimeout(timer);
+            status.classList.remove('error');
             status.textContent=t('loading');
             timer=setTimeout(run,ms);
         }
@@ -222,6 +247,7 @@
                 render(payload.result,payload.loaded);
             } catch(e) {
                 if(current===revision){
+                    status.classList.add('error');
                     status.textContent=e.message.startsWith(t('invalid')) ? e.message : t('connection');
                     results.replaceChildren();
                 }
@@ -232,8 +258,9 @@
         }
         function render(result,loaded) {
             const routes=result.routes, jobs=result.jobs;
+            const focus = results.contains(document.activeElement) ? document.activeElement.dataset.control : null;
             results.replaceChildren();
-            status.textContent=[routes.length+' '+t('found'),t('matrix')+' · '+(demo?t('demo'):t('manual'))+' '+loaded,
+            status.textContent=[routes.length+' '+t(routes.length===1?'single':'found'),t('matrix')+' · '+(demo?t('demo'):t('manual'))+' '+loaded,
                 t('attempts')+' '+result.attempts,result.limited?t('limited'):'',!manual&&routes.length<3?t('few'):''].filter(Boolean).join(' · ');
             if (manual) {
                 group(results,elem('strong',t('edit')),button(t('back'),()=>{manual=null;schedule(0);}));
@@ -243,10 +270,19 @@
                 routes.forEach((r,i)=>{
                     const count=elem('span',Object.keys(r.team).length);
                     count.title=Object.values(r.team).join(', ');
-                    const line=compare(button('N° '+(i+1),()=>document.getElementById('lr-'+i).scrollIntoView({block:'center'})),
+                    const risk=r.order.some(id=>jobs[id].risk>0);
+                    const weatherLabel=elem('span');
+                    if(risk) weatherLabel.append(elem('span',t('risk'),'badge badge-status1'));
+                    if(r.unknown) weatherLabel.append(elem('span',t('unknownWeather'),'badge badge-status0'));
+                    if(!risk&&!r.unknown) weatherLabel.textContent=t('safe');
+                    const line=compare(button('N° '+(i+1)+(i===0&&!manual?' ★':''),()=>document.getElementById('lr-'+i).scrollIntoView({block:'center'})),
                         r.order.length,count,minute(r.return)+(r.overtime?' (+'+r.overtime+' min)':''),
                         hours(r.total),r.travel+' min',hours(r.site),
-                        r.unknown?t('unknown'):r.parts[2]<100?t('risk'):t('safe'),r.price??t('unknown'),r.score.toFixed(1));
+                        weatherLabel,r.price??t('unknown'),score.format(r.score));
+                    if(i===0&&!manual) {
+                        line.classList.add('bold');
+                        line.querySelector('button').title=t('firstRank');
+                    }
                     line.closest('table').classList.add('lr-compare');
                     if(r.overtime) line.cells[3].className='warning';
                 });
@@ -256,6 +292,7 @@
                 const f=result.failure;
                 results.append(elem('p',[t('impossible'),jobs[f.id]?.name,t(f.error==='weather'?'blocked':f.error),f.fixed!=null?t('fixed')+' '+minute(f.fixed):'',
                     f.arrival!=null?t('arrival')+' '+minute(f.arrival):'',f.overtime?'+'+f.overtime+' min':''].filter(Boolean).join(' · '),'warning'));
+                results.lastChild.setAttribute('role','alert');
                 for (const [id,at] of Object.entries(result.locks)) results.append(elem('p',jobs[id].name+' · '+t('fixed')+' '+minute(at)));
             }
             (routes.length?routes:[result.failure]).forEach((r,i)=>{
@@ -268,7 +305,7 @@
                         t('pause')+' '+r.pause+' min',t('unused')+' '+r.unused].join(' · ')));
                     if(manual) heading.append(elem('strong','Δ '+t('return')+' '+(r.return-manual.baseline)+' min'));
                     if(r.overtime) box.append(elem('strong',t('overtime')+' +'+r.overtime+' min','warning'));
-                    box.append(elem('div',[t('travel'),t('due'),t('weather')].map((k,n)=>t(k)+' '+(r.parts[n]===null?t('unknown'):r.parts[n].toFixed(1)+'/100')).join(' · '),'opacitymedium'));
+                    box.append(elem('div',[t('travel'),t('due'),t('weather')].map((k,n)=>t(k)+' '+(r.parts[n]===null?t('unknown'):score.format(r.parts[n])+'/100')).join(' · '),'opacitymedium'));
                 }
                 if(order.length) {
                     const row=table(box,[t('order'),t('visit'),t('travel'),t('arrival'),t('windowTitle'),t('minutes'),t('staffMin'),t('dateDue'),t('weather'),t('fixed')]);
@@ -283,10 +320,11 @@
                                 const next=order.slice();[next[pos],next[target]]=[next[target],next[pos]];editOrder(next);
                             },delta<0?'arrow-up':'arrow-down');
                             move.disabled=target<0||target>=order.length||j.lock!==null;
+                            move.dataset.control=id+':'+delta;
                             actions.append(move);
                         }
                         const name=elem('span',j.name+(j.isolated?' · '+t('isolated'):''));
-                        name.append(elem('small',j.place+' · '+t(j.status)));
+                        name.append(elem('small',j.place+' · '+t(j.status==='due'?'dueStatus':j.status)));
                         const duration=elem('input');duration.type='number';duration.min=1;duration.max=1440;
                         duration.value=j.duration??'';duration.setAttribute('aria-label',t('minutes')+' · '+j.name);
                         duration.onchange=()=>{
@@ -298,9 +336,11 @@
                             job.lock=j.lock!==null?null:minute(s.begin);
                             drawEditor();editOrder(order);
                         },j.lock!==null?'lock':'unlock');
+                        lock.dataset.control=id+':lock';
+                        duration.dataset.control=id+':duration';
                         lock.disabled=!s&&j.lock===null;
                         row(actions,name,s?s.drive+' min':'—',s?minute(s.arrive):'—',s?minute(s.begin)+' – '+minute(s.time):'—',
-                            time,j.required,j.due?(j.due+(j.late>0?' · +'+j.late+' '+t('days'):'')):'—',
+                            time,j.required,j.due?(dateLabel(j.due)+(j.late>0?' · +'+j.late+' '+t('days'):'')):'—',
                             j.weather.map(([service,w])=>service+' · '+t(w)).join(' / ')||t('unknown'),lock);
                     });
                 }
@@ -310,15 +350,17 @@
                         const j=jobs[id],slot=result.reports[id];
                         const line=group(list,elem('strong',j.name),elem('span',reason.split(',').map(k=>t(k==='weather'?'blocked':k)).join(' / ')));
                         if(slot) {
-                            line.append(elem('span',t('suggest')+' '+slot.date+' '+minute(slot.at)+' → '+minute(slot.return)+' · '+Object.values(slot.team).join(', ')),
+                            line.append(elem('span',t('suggest')+' '+dateLabel(slot.date)+' '+minute(slot.at)+' → '+minute(slot.return)+' · '+Object.values(slot.team).join(', ')),
                                 button(t('accept'),()=>{
                                     const future=day.alternatives.find(a=>a.id===id&&a.date===slot.date&&a.verified&&a.a<=minute(slot.at)&&a.b>=minute(slot.at+j.duration));
-                                    if(!future || !window.confirm(t('replace'))) return;
-                                    day.date=slot.date;
-                                    day.jobs=day.jobs.filter(job=>job.id===id);
-                                    day.jobs[0].windows=[[future.a,future.b]];
-                                    day.jobs[0].services.forEach(s=>{if(s.weather!=='indoor')s.weather=future.weather;});
-                                    day.alternatives=[];manual=null;drawEditor();schedule();
+                                    if(!future) return;
+                                    confirmReplace(()=>{
+                                        day.date=slot.date;
+                                        day.jobs=day.jobs.filter(job=>job.id===id);
+                                        day.jobs[0].windows=[[future.a,future.b]];
+                                        day.jobs[0].services.forEach(s=>{if(s.weather!=='indoor')s.weather=future.weather;});
+                                        day.alternatives=[];manual=null;drawEditor();schedule();
+                                    });
                                 }),
                                 button(t('review'),()=>{drawEditor('reports');editor.lastChild.scrollIntoView();}),
                                 button(t('ignore'),()=>line.replaceChildren(elem('span',j.name+' · '+t('excluded')))));
@@ -326,6 +368,12 @@
                     }
                 }
             });
+            if (focus) {
+                const controls=Array.from(results.querySelectorAll('[data-control]:enabled'));
+                const target=controls.find(el=>el.dataset.control===focus)
+                    || controls.find(el=>el.dataset.control.split(':')[0]===focus.split(':')[0]);
+                target?.focus();
+            }
         }
         drawEditor();
         schedule(0);
