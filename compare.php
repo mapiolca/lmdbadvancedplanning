@@ -70,7 +70,7 @@ print '</tr></thead><tbody>';
 $cell = static function ($value,$note,$date,bool $changed=false) use ($langs) {
 	$class = $changed ? 'changed' : ($value!==null ? 'filled' : ((int)$date->format('N')>5 ? 'weekend' : ''));
 	if ($note) $class .= ' annotated';
-	$text = $value===null ? '' : (is_numeric($value) ? price($value,0,$langs,1,0,8) : dol_escape_htmltag((string)$value));
+	$text = $value===null ? '' : (is_numeric($value) ? price($value,0,$langs,0,0) : dol_escape_htmltag((string)$value));
 	print '<td class="'.$class.'" title="'.dol_escape_htmltag((string)$note).'">'.$text.'</td>';
 };
 foreach ($totals as $k=>[$values,$notes]) {
@@ -86,9 +86,12 @@ foreach ($jobs as [$row,$name,$rows,$note]) {
 			print '<th rowspan="2" title="'.dol_escape_htmltag($name.($note?" — ".$note:'')).'"><a href="'.DOL_URL_ROOT.'/projet/card.php?id='.(int)$pid.'">'.dol_escape_htmltag($name).'</a>';
 			print '<br><a class="opacitymedium" href="'.DOL_URL_ROOT.'/projet/tasks/task.php?id='.(int)$tid.'">'.dol_escape_htmltag($refs[$tid][2]).'</a> · <a href="'.$board.'?id='.(int)$pid.'">'.$langs->trans('LmdbGrid').'</a></th>';
 		}
+		if (is_string($stamp) && preg_match('~^(\d{2})/(\d{2})/(\d{4})$~D',$stamp,$parts)) {
+			$stamp = dol_print_date(dol_mktime(12,0,0,(int)$parts[2],(int)$parts[1],(int)$parts[3]),'day');
+		}
 		print '<td>'.dol_escape_htmltag((string)$stamp).'</td><td>'.dol_escape_htmltag($status).'</td>';
 		foreach ([$duration,$sold,$progress] as $j=>$v) {
-			print '<td>'.(is_numeric($v) ? price($v*($k && $j===2?100:1),0,$langs,1,0,2).($k && $j===2?' %':'') : '—').'</td>';
+			print '<td>'.(is_numeric($v) ? price(round($v*($k && $j===2?100:1),2),0,$langs,0,0).($k && $j===2?' %':'') : '—').'</td>';
 		}
 		foreach ($months[$month] as $i) {
 			$v = $values[$i] ?? null;

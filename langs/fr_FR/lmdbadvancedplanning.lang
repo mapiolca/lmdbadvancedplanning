@@ -141,7 +141,6 @@ LmdbRoute_timezone=Fuseau horaire
 LmdbRoute_source=Provenance
 LmdbRoute_accept=Retenir pour essai
 LmdbCompare=Planning chantier pro · Comparaison
-LmdbSeed=Créer les projets privés et les tâches de test
 LmdbCounts=%s tâches · %s prévisions entières · %s écarts sur ces prévisions
 LmdbSnapshotHelp=Valeurs du classeur, sans conversion en heures. Survolez les annotations et les écarts en orange.
 LmdbSold=Vendu

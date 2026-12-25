@@ -17,6 +17,11 @@ $availability = new LmdbRouteAvailability($db,$user,$entity);
 $mode = $user->conf->LMDB_ROUTE_MODE ?? 'balanced';
 $modes = array_merge(array_keys(LmdbDailyRoute::MODES),['custom']);
 if (!in_array($mode,$modes,true)) $mode = 'balanced';
+if (!in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) {
+	header('Allow: GET, POST');
+	http_response_code(405);
+	exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 	header('Content-Type: application/json; charset=utf-8');
 	header('Cache-Control: no-store');
@@ -44,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		if (!is_array($future) || count($future)>6) throw new InvalidArgumentException('date');
 		foreach ($future as $date=>$slot) {
 			if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date) || !is_array($slot)
+				|| !checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4))
 				|| !is_array($slot['staff'] ?? null) || count($slot['staff'])>80) throw new InvalidArgumentException('date');
 			$future[$date]['staff'] = $availability->apply($slot['staff'],$date,$allowed);
 		}
@@ -86,7 +92,18 @@ $config = ['demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,
 llxHeader('', $langs->trans('LmdbRoutes'), '', '', 0, 0,
 	['/lmdbadvancedplanning/js/routes.js?v='.filemtime(__DIR__.'/js/routes.js')],
 	['/lmdbadvancedplanning/css/routes.css?v='.filemtime(__DIR__.'/css/routes.css')]);
-print load_fiche_titre($langs->trans('LmdbRoutes'),'<a href="'.dol_buildpath('/lmdbadvancedplanning/planning.php',1).'">'.$langs->trans('LmdbPlanning').'</a>','project');
+$comparison = '';
+if ($user->hasRight('projet','all','lire')) {
+	require_once __DIR__.'/class/planningsnapshot.class.php';
+	try {
+		if (is_readable(LmdbPlanningSnapshot::path($entity))) {
+			$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/compare.php',1).'">'.$langs->trans('LmdbCompare').'</a> · ';
+		}
+	} catch (RuntimeException $e) {
+		// Optional snapshot storage is not configured for this entity.
+	}
+}
+print load_fiche_titre($langs->trans('LmdbRoutes'),$comparison.'<a href="'.dol_buildpath('/lmdbadvancedplanning/planning.php',1).'">'.$langs->trans('LmdbPlanning').'</a>','project');
 print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
 llxFooter();
 $db->close();

@@ -138,7 +138,6 @@ LmdbRoute_timezone=Time zone
 LmdbRoute_source=Source
 LmdbRoute_accept=Try this slot
 LmdbCompare=Professional jobs · Comparison
-LmdbSeed=Create private test projects and tasks
 LmdbCounts=%s tasks · %s integer forecasts · %s differences on these forecasts
 LmdbSnapshotHelp=Workbook values, without conversion to hours. Hover over notes and orange differences.
 LmdbSold=Sold

@@ -42,3 +42,11 @@ La liste des présences se rafraîchit toutes les 12 secondes et indique aussi l
 ## Tournées
 
 [Simulation journalière, démonstration et contrat PHP V1](docs/tournees.md)
+
+## Comparaison des chantiers
+
+Pour une entité disposant d’un instantané de recette, le lien dans Tournées ouvre `compare.php`. La lecture exige un compte interne autorisé à lire tous les projets. L’instantané est conservé dans les documents du module pour cette entité. La page vérifie les couples projet/tâche de l’exercice et refuse les données manquantes ou rattachées à un tiers. Un survol affiche les commentaires et les valeurs journalières modifiées.
+
+Les projets de test privés sont regroupés par libellé identique, avec une tâche par ligne annuelle. Les effectifs entiers sont des prévisions explicites. Les fractions, les croix, les chiffres réalisés, les congés, la disponibilité, les valeurs vendues et les totaux d’origine restent dans la comparaison. Une division indéfinie est représentée par un tiret. Les dates absentes ou tronquées restent sans valeur dans la tâche. Aucune durée de journée ni personne n’est déduite des chiffres. Les activités de test ont été créées sans déclencher d’envoi ou d’automatisation.
+
+Le convertisseur local facultatif `scripts/compare.py` utilise openpyxl et les valeurs en cache du classeur. Il prend les chemins source et destination en arguments. Le fichier produit contient des données privées et doit rester hors Git. L’import de recette était ponctuel, sans point d’écriture permanent.
