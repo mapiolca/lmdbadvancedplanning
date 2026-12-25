@@ -34,3 +34,5 @@ PowerPlantPV PR 75 (2b47c50) documente les estimations sans API consommable. Sai
 Exécuter php test/routes.php et php test/availability.php (doublures de l’adaptateur). Dans Dolibarr vérifier les trois retours, le verrou de 10 h 15, les exclusions, la sélection Agenda et la navigation du planning. Cible PHP 7.4 du descripteur conservée, Dolibarr 20 à 25. Les tests isolés ne valident pas ces six installations.
 
 Pour une installation locale avec base de recette, utiliser `php test/dolibarr.php ID` avec un utilisateur interne de l’entité courante autorisé à lire le planning et son calendrier. Le code de sortie 2 indique un argument ou environnement absent, 3 à 5 un prérequis utilisateur manquant et 6 à 7 un échec du scénario.
+
+Le test local `python3 test/access.py` exécute les points d’entrée sous deux arborescences avec un environnement PHP simulé. Il vérifie les refus de droits, de jeton, d’entité et de calendrier ainsi que le calcul autorisé. Il ne valide pas les sessions ni le contrôle CSRF du serveur distant.
