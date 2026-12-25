@@ -162,7 +162,7 @@
 
         function header(days) {
             const head = el('thead');
-            const months = el('tr', undefined, 'liste_titre');
+            const months = el('tr', undefined, 'lmdb-heading');
             months.append(cell('th', 'Chantier / tâche', 0, 'lmdb-fixed'));
             months.append(cell('th', '', 0, 'lmdb-state'));
             for (let i = 0; i < days.length;) {
@@ -174,7 +174,7 @@
                 months.append(label);
                 i = end;
             }
-            const weekdays = el('tr', undefined, 'liste_titre');
+            const weekdays = el('tr', undefined, 'lmdb-heading');
             const fields = cell('th', undefined, 0, 'lmdb-fixed');
             const fieldLabels = el('span', undefined, 'lmdb-fields');
             fieldLabels.append(...['Début', 'Fin', 'Requis'].map(label => el('span', label)));
@@ -209,7 +209,7 @@
             const link = template.content.querySelector('a');
             if (!link) return el('span', fallback);
             if (label) link.append(label);
-            link.title = fallback;
+            if (!link.classList.contains('classforajaxtooltip')) link.title = fallback;
             return link;
         }
 
@@ -223,7 +223,7 @@
             const summary = el('div', undefined, 'lmdb-task-line');
             const label = task.label?.trim() || task.ref;
             const link = planningLink(task.taskHtml, label, label);
-            if (task.label?.trim()) link.title = task.ref + ' · ' + label;
+            if (task.label?.trim() && !link.classList.contains('classforajaxtooltip')) link.title = task.ref + ' · ' + label;
             summary.append(link, el('span', '', 'lmdb-editors'));
             const datesAndStaff = el('div', undefined, 'lmdb-fields');
             for (const [prop, label] of [['start', 'Début'], ['end', 'Fin'], ['required', 'Requis']]) {
@@ -276,6 +276,7 @@
                 body.append(row);
             }
             grid.replaceChildren(header(days), body);
+            if (typeof initAjaxTooltips === 'function') initAjaxTooltips(grid, board.dataset.root);
             paintedFrom = from.value;
             updateCells();
             showPresence();
@@ -322,7 +323,10 @@
                 presence.append(member);
             });
             // Keep keyboard focus on profile links across unchanged polls.
-            if (!online.isEqualNode(presence)) online.replaceChildren(...presence.childNodes);
+            if (!online.isEqualNode(presence)) {
+                online.replaceChildren(...presence.childNodes);
+                if (typeof initAjaxTooltips === 'function') initAjaxTooltips(online, board.dataset.root);
+            }
             for (const row of grid.querySelectorAll('[data-row]')) {
                 const names = members.filter(person => !person.you && person.editing.includes(Number(row.dataset.row)))
                     .map(person => person.name);

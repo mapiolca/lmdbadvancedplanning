@@ -23,6 +23,7 @@ llxHeader('', 'Planning des chantiers', '', '', 0, 0,
     array('/lmdbadvancedplanning/css/planning.css?v='.filemtime(__DIR__.'/css/planning.css')));
 ?>
 <section class="lmdb-planning" id="lmdb-planning"
+    data-root="<?php echo dol_escape_htmltag(DOL_URL_ROOT); ?>"
     data-api="<?php echo dol_escape_htmltag($api); ?>"
     data-today="<?php echo dol_print_date(dol_now(), '%Y-%m-%d', 'tzuser'); ?>">
     <header class="lmdb-header">

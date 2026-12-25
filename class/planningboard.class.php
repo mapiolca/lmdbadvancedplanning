@@ -181,6 +181,7 @@ class LmdbPlanningBoard
     public function snapshot(string $first, string $last): array
     {
         $tasks = $this->taskRows();
+        $noTooltip = getDolGlobalInt('MAIN_ENABLE_AJAX_TOOLTIP') ? 0 : 1;
         $projectLinks = array();
         foreach ($tasks as &$task) {
             // Build links only for the authorised snapshot, outside the save transaction.
@@ -189,14 +190,14 @@ class LmdbPlanningBoard
                 $project->id = $task['project'];
                 $project->public = $task['projectPublic'];
                 $project->ref = dol_escape_htmltag((string) $task['projectRef']);
-                $projectLinks[$project->id] = $project->getNomUrl(1, '', 0, '', ' - ', 1, 0);
+                $projectLinks[$project->id] = $project->getNomUrl(1, '', 0, '', ' - ', $noTooltip, 0);
             }
             $task['projectHtml'] = $projectLinks[$task['project']];
             $item = new Task($this->db);
             $item->id = $task['id'];
             $item->fk_project = $task['project'];
             $item->ref = dol_escape_htmltag((string) $task['ref']);
-            $task['taskHtml'] = $item->getNomUrl(2, '', 'task', 0, ' - ', 1, 0);
+            $task['taskHtml'] = $item->getNomUrl(2, '', 'task', 0, ' - ', $noTooltip, 0);
             unset($task['startTime'], $task['endTime'], $task['projectPublic']);
             $task['days'] = (object) array_filter($task['days'], static function ($date) use ($first, $last) {
                 return $date >= $first && $date <= $last;
@@ -267,7 +268,7 @@ class LmdbPlanningBoard
                     $participant->photo = (string) $row->photo;
                     $participant->gender = (string) $row->gender;
                     $participant->status = (int) $row->statut;
-                    $link = $participant->getNomUrl(-1, '', 0, 1, 0, 0, trim($participant->firstname.$participant->lastname) === '' ? 'login' : '');
+                    $link = $participant->getNomUrl(-1, '', 0, getDolGlobalInt('MAIN_ENABLE_AJAX_TOOLTIP') ? 0 : 1, 0, 0, trim($participant->firstname.$participant->lastname) === '' ? 'login' : '');
                 }
                 $active[$id] = array(
                     'name' => trim($row->firstname.' '.$row->lastname) ?: $row->login,
