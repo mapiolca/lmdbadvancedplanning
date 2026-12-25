@@ -10,6 +10,8 @@
     --lmdb-draft: #f9edd8;
     --lmdb-conflict: #fce4e0;
     --lmdb-task-width: 15.25rem;
+    color-scheme: only light;
+    background-color: var(--lmdb-bg);
     color: var(--lmdb-ink);
 }
 
@@ -166,21 +168,6 @@
 
 @media (max-width: 650px) {
     .lmdb-planning { --lmdb-task-width: 13.25rem; }
-}
-
-@media (prefers-color-scheme: dark) {
-    .lmdb-planning {
-        --lmdb-border: #566a73;
-        --lmdb-bg: #1f2c32;
-        --lmdb-ink: #edf4f6;
-        --lmdb-heading: #2b3d43;
-        --lmdb-weekend: #2a353d;
-        --lmdb-plan: #224d42;
-        --lmdb-actual: #243f55;
-        --lmdb-accent: #93dfcf;
-        --lmdb-draft: #574527;
-        --lmdb-conflict: #632f2b;
-    }
 }
 
 html.lmdb-lock-scroll, html.lmdb-lock-scroll body { overflow: hidden; }
