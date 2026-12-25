@@ -78,13 +78,18 @@ try {
 		if ($tasks[$r->rowid]!==[(int)$r->fk_projet,$r->label]) throw new RuntimeException();
 	}
 	$stage='check';
-	$accounts="SELECT rowid,login,statut,admin FROM ".$prefix."user WHERE entity=1 AND login LIKE 'fixture.pro.%'";
+	$logins=[];
+	for ($i=1;$i<=10;$i++) $logins[($i+4).'.utilisateur']=$i;
+	$accounts="SELECT rowid,login,statut,admin FROM ".$prefix."user WHERE entity=1 AND login IN ('".implode("','",array_keys($logins))."')";
 	$entries="SELECT e.fk_element,e.element_date,e.element_duration,e.fk_user FROM ".$prefix."element_time e JOIN ".$prefix."projet_task t ON t.rowid=e.fk_element WHERE t.entity=1 AND e.elementtype='task' AND t.rowid IN (".$in.")";
 	$contacts="SELECT c.element_id,c.fk_socpeople FROM ".$prefix."element_contact c JOIN ".$prefix."c_type_contact k ON k.rowid=c.fk_c_type_contact JOIN ".$prefix."projet_task t ON t.rowid=c.element_id WHERE t.entity=1 AND k.element='project_task' AND k.source='internal' AND k.code='TASKCONTRIBUTOR' AND c.statut=4 AND t.rowid IN (".$in.")";
 	$existing=$rows($accounts);
 	if (!$existing) {
 		$stage='check-'.count($rows($entries)).'-'.getDolGlobalInt('PROJECT_TIMESHEET_PREVENT_AFTER_MONTHS').'-'.(int)(getDolGlobalString('MAIN_DEFAULT_WAREHOUSE_USER') && getDolGlobalString('STOCK_USERSTOCK_AUTOCREATE'));
-		if ($rows($entries) || getDolGlobalInt('PROJECT_TIMESHEET_PREVENT_AFTER_MONTHS') || (getDolGlobalString('MAIN_DEFAULT_WAREHOUSE_USER') && getDolGlobalString('STOCK_USERSTOCK_AUTOCREATE'))) throw new RuntimeException();
+		require_once DOL_DOCUMENT_ROOT.'/core/lib/date.lib.php';
+		$limit=getDolGlobalInt('PROJECT_TIMESHEET_PREVENT_AFTER_MONTHS');
+		if ($limit && dol_stringtotime(min(array_keys($used)).' 12:00:00')<dol_time_plus_duree(dol_now(),-$limit,'m')) throw new RuntimeException();
+		if ($rows($entries) || (getDolGlobalString('MAIN_DEFAULT_WAREHOUSE_USER') && getDolGlobalString('STOCK_USERSTOCK_AUTOCREATE'))) throw new RuntimeException();
 		foreach ($records as $r) if ((float)$r->duration_effective!==0.0) throw new RuntimeException();
 		$ready=true;
 		$stage='ready';
@@ -95,9 +100,9 @@ try {
 			$stage='profile-'.$i;
 			$u=new User($db);
 			$u->entity=1;
-			$u->login='fixture.pro.'.$i;
-			$u->lastname='PRO';
-			$u->firstname=sprintf('Test %02d',$i);
+			$u->login=($i+4).'.utilisateur';
+			$u->lastname='Utilisateur';
+			$u->firstname=(string)($i+4);
 			$u->weeklyhours=39;
 			$u->admin=0;
 			if (getDolGlobalInt('USER_MAIL_REQUIRED')) $u->email=$u->login.'@example.invalid';
@@ -134,7 +139,7 @@ try {
 		$people=[];
 		foreach ($rows($accounts) as $u) {
 			if ($u->admin || $u->statut) throw new RuntimeException();
-			$people[$u->rowid]=(int)substr($u->login,12);
+			$people[$u->rowid]=$logins[$u->login];
 		}
 		if (count($people)!==10) throw new RuntimeException();
 		$stage='links';
