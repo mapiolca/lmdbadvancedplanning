@@ -1,0 +1,97 @@
+<?php
+if (PHP_SAPI !== 'cli') exit;
+require_once __DIR__.'/../class/routesource.class.php';
+$count = 0;
+function verifyRoute($value, $name) {
+	global $count;
+	if (!$value) throw new RuntimeException($name);
+	$count++;
+}
+function solveDay(array $day, ?array $order = null): array {
+	return (new LmdbDailyRoute($day,1))->solve($order);
+}
+$d = ['version'=>1,'entity'=>1,'timezone'=>'Europe/Paris','date'=>'2026-12-21','start'=>'08:00','end'=>'17:00',
+	'mode'=>'balanced','depot'=>'Base','source'=>'manual','breaks'=>[['12:00','13:00']],
+	'staff'=>[['id'=>'T','name'=>'Ana','free'=>[['08:00','19:00']]]], 'jobs'=>[], 'matrix'=>[]];
+foreach (['A','B','C'] as $id) $d['jobs'][] = ['id'=>$id,'name'=>$id,'duration'=>60,'amount'=>0,'services'=>[['staff'=>1,'weather'=>'safe']]];
+foreach (['D','A','B','C'] as $id) $d['matrix'][$id] = ['D'=>20,'A'=>10,'B'=>20,'C'=>30];
+$r = solveDay($d);
+verifyRoute(count($r['routes']) === 3 && count(array_unique(array_map('serialize',array_column($r['routes'],'order')))) === 3,'three');
+verifyRoute($r === solveDay($d),'stable');
+$x=$d; $x['jobs'][1]['amount']=10000;
+verifyRoute(array_column(solveDay($x)['routes'],'rank') === array_column($r['routes'],'rank'),'price');
+foreach (['travel','due','custom'] as $mode) {
+	$x['mode']=$mode; $x['weights']=[0,0,100];
+	verifyRoute(count(solveDay($x)['routes'])===3,$mode);
+}
+$x=$d; $x['jobs']=[$d['jobs'][0]];
+verifyRoute(count(solveDay($x)['routes'])===1,'one');
+verifyRoute(solveDay($x)['routes'][0]['travel']===30,'asymmetric');
+verifyRoute(solveDay($x)['routes'][0]['amount']===0,'zero');
+$x['jobs'][0]['amount']=null;
+verifyRoute(solveDay($x)['routes'][0]['amount']===null,'unknown fee');
+$x['jobs'][0]['duration']=null;
+verifyRoute(solveDay($x)['failure']['excluded']['A']==='duration','unknown duration');
+$x['jobs'][0]['duration']=460;
+verifyRoute(!solveDay($x)['routes'],'strict pause');
+$x['jobs'][0]['duration']=180; $x['jobs'][0]['lock']='14:00';
+verifyRoute(!solveDay($x)['routes'],'strict');
+$x['tolerance']=15;
+verifyRoute(!solveDay($x)['routes'],'soft limit');
+$x['tolerance']=30;
+$one=solveDay($x)['routes'][0];
+verifyRoute($one['overtime']===20 && $one['pause']===60 && $one['stops'][0]['begin']===840,'soft lock break');
+$x['jobs'][0]['lock']='12:30';
+verifyRoute(solveDay($x)['failure']['error']==='lock','lock');
+unset($x['jobs'][0]['lock']);
+$x['jobs'][0]['windows']=[['08:00','08:30']];
+verifyRoute(!solveDay($x)['routes'],'window');
+unset($x['jobs'][0]['windows']);
+$x['jobs'][0]['services']=[['staff'=>2,'minutes'=>60],['minutes'=>45],['minutes'=>30]];
+verifyRoute(!solveDay($x)['routes'],'crew');
+$x['staff'][]=['id'=>'U','name'=>'Bob','free'=>[['08:00','17:00']]];
+verifyRoute(solveDay($x)['routes'][0]['personMinutes']===360,'person hours');
+unset($x['jobs'][0]['duration']);
+$x['jobs'][0]['prep']=10;
+verifyRoute(solveDay($x)['routes'][0]['site']===115,'parallel');
+$x['staff'][1]['busy']=[['08:01','08:05']];
+verifyRoute(!solveDay($x)['routes'],'busy drive');
+$x=$d; $x['jobs'][0]['services'][0]['weather']='blocked';
+verifyRoute(solveDay($x)['routes'][0]['excluded']['A']==='weather','blocked');
+$x['jobs'][0]['services'][0]['weather']='unknown';
+verifyRoute(solveDay($x,['A'])['routes'][0]['parts'][2]===null,'unknown weather');
+$x['matrix']['A']['D']=null;
+verifyRoute(solveDay($x,['A'])['failure']['error']==='roadReturn','missing return');
+$x=$d; $x['end']='09:50';$x['breaks']=[]; array_pop($x['jobs']);
+verifyRoute(count(solveDay($x)['routes'])===2,'two');
+$x['jobs'][1]['due']='2026-11-01';
+verifyRoute(solveDay($x)['routes'][0]['order']===['B'],'late');
+$x['jobs'][0]['status']='urgent';$x['jobs'][0]['isolated']=true;
+verifyRoute(solveDay($x)['routes'][0]['order']===['A'],'urgent');
+$x=$d; $x['jobs'][0]['status']='upcoming'; $x['jobs'][1]['lock']='10:00';
+verifyRoute(solveDay($x,['A','B'])['routes'][0]['return']===680,'manual');
+verifyRoute(solveDay($x,['A'])['failure']['error']==='lock','missing lock');
+$x['jobs'][0]['duration']=120;
+verifyRoute(solveDay($x,['A','B'])['failure']['error']==='lock','manual conflict');
+$x=$d; $x['jobs'][0]['amount']=$x['jobs'][1]['amount']=30;
+$x['jobs'][0]['package']=$x['jobs'][1]['package']='P';
+verifyRoute(solveDay($x,['A','B'])['routes'][0]['amount']===30,'bundle');
+$x['jobs'][0]['included']=true;
+verifyRoute(solveDay($x,['A'])['routes'][0]['amount']===0,'included');
+verifyRoute((new LmdbDailyRoute($d,1,1))->solve()['limited'],'bound');
+$cache=[]; LmdbRouteMatrixV1::prepare($d,$cache,1); $x=$d; $x['matrix']['A']['B']=33;
+LmdbRouteMatrixV1::prepare($x,$cache,2);verifyRoute($cache['at']===2,'invalidate');
+$future=['2026-12-22'=>['staff'=>$d['staff'],'windows'=>['A'=>[['09:30','11:30']]],'weather'=>['A'=>['safe']]]];
+verifyRoute(LmdbRouteReportsV1::suggest($d,$future,['A'])['A']['at']===570,'report');
+unset($future['2026-12-22']['weather']);
+verifyRoute(!LmdbRouteReportsV1::suggest($d,$future,['A']),'unknown report');
+foreach (['entity','identity','weights','time','tolerance'] as $bad) {
+	$x=$d;
+	if ($bad==='entity') $x['entity']=2;
+	if ($bad==='identity') $x['jobs'][]=$x['jobs'][0];
+	if ($bad==='weights') { $x['mode']='custom';$x['weights']=[5,5,5]; }
+	if ($bad==='time') $x['start']='25:00';
+	if ($bad==='tolerance') $x['tolerance']=7;
+	try {solveDay($x);throw new RuntimeException($bad);} catch (InvalidArgumentException $e) { verifyRoute($e->getMessage()===$bad,$bad); }
+}
+echo "$count tests OK\n";

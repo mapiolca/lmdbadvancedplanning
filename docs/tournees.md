@@ -1,0 +1,34 @@
+# Tournées journalières V1
+
+Depuis Projets, ouvrir Tournées (routes.php). Actualiser le menu par réactivation native du module existant si nécessaire. Le lundi suivant est prérempli avec huit sites fictifs, trois techniciens et des routes synthétiques autour d’Angoulême. Modifier une durée ou déplacer une ligne pour tester une séquence. Optimiser relance la recherche. Nouvelle simulation efface l’exemple en mémoire. Aucun rendez-vous, chantier, contrat ou ordre de travail enregistré. Seul le mode est mémorisé par utilisateur et entité. Aucune migration SQL.
+
+## Entrées
+
+LmdbRouteSourceV1::day() fournit un tableau PHP. Exemple exécutable dans class/routedemo.class.php. LmdbDailyRoute reçoit ce tableau et l’entité autorisée. Les références externes doivent être autorisées par la source. Le POST interne accepte uniquement des besoins manuels, avec jeton, modules actifs et lecture Projets pour un utilisateur interne.
+
+- version 1, entity entière, source, timezone de l’instance, date ISO, depot, start et end HH:MM locaux le même jour. breaks facultatif, intervalles de pause sans chevauchement. tolerance en minutes par pas de 15, zéro strict par défaut. Pas de franchissement d’un changement d’heure.
+- staff (80 maximum) avec id et name, free et busy en paires HH:MM (16 par liste). Fournir des horaires disponibles couvrant tout le trajet. user facultatif sélectionné côté Dolibarr. Les occupations Agenda et congés validés (journée entière par prudence) réduisent les plages déclarées. Lecture personnelle par défaut, lecture collective conditionnée aux permissions Agenda, utilisateurs et congés si actifs. Aucun effectif chantier converti en disponibilité.
+- jobs (32 maximum) avec id unique commençant par une lettre, D réservé au dépôt, name, place (nom par défaut), origin et need (manual et id par défaut) uniques ensemble dans l’entité. due ISO facultative, status urgent, due par défaut, upcoming fourni par la source sans nouveau délai, ou ineligible. isolated booléen facultatif. windows en paires locales, lock heure de début exacte facultative.
+- duration totale positive en minutes, confidence facultative. Sinon chaque prestation de services (24 maximum) doit fournir minutes pour simuler un ordonnancement parallèle sur le maximum des effectifs staff (1 par défaut), avec prep commune une seule fois. Aucun apprentissage. weather par prestation parmi indoor, safe, risk, blocked ou unknown par défaut. Un risque bloquant interdit la visite. Inconnu interdit de conclure sur la sécurité.
+- amount facultatif en devise de l’entité, zéro valable. included exclut un montant déjà couvert. Un même package est compté une seule fois. Valeurs contradictoires ou absentes donnent un total inconnu.
+- matrix[origine][destination] en minutes entières, zéro explicite admis, null ou absence interdit le segment. Cache de session une heure par utilisateur et entité, invalidé sur changement de source, date, dépôt, lieux ou valeurs. Aucun appel réseau.
+- order facultatif pour réévaluation manuelle. future indexé par date avec staff, windows par site et weather par prestation. Première date admissible jusqu’au dimanche inclus, simulation indépendante d’une visite, sans déplacer un rendez-vous. Aucune suggestion sans créneau confirmé et météo connue.
+
+## Résultat et classement
+
+solve renvoie routes, jobs, locks, weights, attempts, limited et éventuellement failure. Chaque simulation donne stops (leave, arrive, begin, time en minutes depuis minuit), team, return, overtime, total, travel, site, pause, wait en minutes, personMinutes sur site et unused en minutes-personnes, amount, parts, score et excluded par identifiant. Motifs possibles selon les positions essayées : road ou roadReturn inconnu, window incompatible, lock impossible, end dépassée, staff insuffisant, availability discontinue, weather dangereux, duration inconnue, ineligible, priority ou empty.
+
+Insertions depuis les verrous, huit meilleures séquences et deux plus courtes par niveau, inversions locales, plafond de 6 000 évaluations de recherche. Élagage ou plafond signalé et journalisé. Pas de garantie d’optimum. Tri par nombre d’urgences décroissant, somme des jours de retard décroissante, nombre de visites décroissant, score décroissant puis ordre des identifiants. Équipe stable par identifiant.
+
+Sur une amplitude A incluant la tolérance, composantes sur 100 :
+- 100 × (1 − trajet / A)
+- moyenne de 100 / (1 + jours restants), échéance passée ramenée à zéro jour restant, date absente sans crédit
+- pourcentage de sites sans risque, composante indisponible sans crédit si une météo manque.
+
+Pondérations balanced 40/40/20, travel 70/20/10, due 20/70/10, custom via weights de trois entiers totalisant 100. Soustraire 10 × unused / (A × taille équipe). Le prix ne participe jamais au classement.
+
+## Sources et vérifications
+
+PowerPlantPV PR 75 (2b47c50) documente les estimations sans API consommable. Saisir une durée validée. LMDBZoning (898fbeb) propose LmdbZoningRouter::calculate par paire de coordonnées avec fournisseur distant. Pas de matrice prête à lire pour ces lieux manuels. ClimatePlant et LMDBWeather non accessibles lors de l’inspection. NotifHub (825e1a8) expose push, sans flux météo relié ici. Aucune surveillance, notification ni météo réelle activée.
+
+Exécuter php test/routes.php et php test/availability.php (doublures de l’adaptateur). Dans Dolibarr vérifier les trois retours, le verrou de 10 h 15, les exclusions, la sélection Agenda et la navigation du planning. Cible PHP 7.4 du descripteur conservée, Dolibarr 20 à 25. Les tests isolés ne valident pas ces six installations.

@@ -38,3 +38,7 @@ La grille permet de déplacer la période, de modifier les dates de la tâche et
 **Enregistrer** applique le lot de modifications dans une transaction. Avant cela, les totaux se mettent à jour dans la grille. Les autres utilisateurs voient les valeurs enregistrées au prochain rafraîchissement. Les congés, la capacité disponible et les quantités « Vendu » ne sont pas calculés par cette version.
 
 La liste des présences se rafraîchit toutes les 12 secondes et indique aussi les tâches en cours d’édition. Une présence expire après 50 secondes. Si une tâche a changé depuis son ouverture, le serveur refuse le lot sans appliquer de modification. Le brouillon reste affiché. **Recharger les tâches en conflit** abandonne les changements locaux sur ces seules tâches et laisse les autres brouillons à enregistrer.
+
+## Tournées
+
+[Simulation journalière, démonstration et contrat PHP V1](docs/tournees.md)

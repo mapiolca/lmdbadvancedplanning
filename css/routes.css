@@ -1,0 +1,22 @@
+#lmdb-routes { color-scheme: only light; background: white; color: #222; font-size: .9em; }
+#lmdb-routes .lr-group { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; margin:.35rem 0; }
+#lmdb-routes .lr-top { margin-bottom:.65rem; }
+#lmdb-routes .lr-top > span { margin-right:auto; }
+#lmdb-routes .button { min-width:0; margin:0; padding:.28rem .48rem; font-size:.9em; text-transform:none; }
+#lmdb-routes .button:disabled { opacity:.4; cursor:default; }
+#lmdb-routes .lr-nowrap { white-space:nowrap; }
+#lmdb-routes label { display:inline-flex; flex-direction:column; gap:2px; font-size:.92em; }
+#lmdb-routes input, #lmdb-routes select { box-sizing:border-box; font-size:1em; color:#222; background:white; min-height:28px; max-width:15rem; }
+#lmdb-routes input[type=number] { width:5rem; min-width:0; }
+#lmdb-routes label.lr-road { font-size:0; }
+#lmdb-routes label.lr-road input { font-size:.85rem; width:4rem; }
+#lmdb-routes summary { padding:.35rem; color:var(--colortextlink,#245); background:var(--colorbackgrey,#f6f6f6); cursor:pointer; font-weight:500; }
+#lmdb-routes details { border-bottom:1px solid #ddd; }
+#lmdb-routes details[open] { padding-bottom:.4rem; }
+#lmdb-routes details details { margin-left:.6rem; }
+#lmdb-routes .lr-status { margin:.75rem 0; font-weight:bold; }
+#lmdb-routes .lr-route { margin:1rem 0; border-top:2px solid var(--colorbacktitle1,#ddd); }
+#lmdb-routes table { margin:.35rem 0; }
+#lmdb-routes td, #lmdb-routes th { padding:.25rem .4rem; text-align:left; }
+#lmdb-routes small { display:block; opacity:.8; }
+#lmdb-routes .warning { color:#973500; }

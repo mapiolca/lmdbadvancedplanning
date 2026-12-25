@@ -44,6 +44,20 @@ class modLmdbAdvancedPlanning extends DolibarrModules
             'target' => '',
             'user' => 2,
         ));
+        $this->menu[] = array(
+            'fk_menu' => 'fk_mainmenu=project',
+            'type' => 'left',
+            'titre' => 'LmdbRoutes',
+            'mainmenu' => 'project',
+            'leftmenu' => 'lmdbadvancedplanningroutes',
+            'url' => '/lmdbadvancedplanning/routes.php',
+            'langs' => 'lmdbadvancedplanning@lmdbadvancedplanning',
+            'position' => 131,
+            'enabled' => 'isModEnabled("lmdbadvancedplanning")',
+            'perms' => '$user->hasRight("projet", "lire") || $user->hasRight("projet", "all", "lire")',
+            'target' => '',
+            'user' => 0,
+        );
     }
 
     public function init($options = '')

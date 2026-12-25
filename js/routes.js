@@ -1,0 +1,329 @@
+(() => {
+    'use strict';
+    function start() {
+        const root = document.getElementById('lmdb-routes');
+        if (!root) return;
+        const cfg = JSON.parse(root.dataset.config);
+        root.removeAttribute('data-config');
+        const t = key => cfg.text[key] || key;
+        const clone = obj => JSON.parse(JSON.stringify(obj));
+        const minute = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+        const hours = n => Math.floor(n / 60) + ' h ' + String(n % 60).padStart(2, '0');
+        const elem = (tag, text, cls) => {
+            const node = document.createElement(tag);
+            if (text != null) node.textContent = text;
+            if (cls) node.className = cls;
+            return node;
+        };
+        function button(label, click, icon = '') {
+            const b = elem('button', icon ? '' : label, 'button');
+            b.type = 'button';
+            if (icon) {
+                b.append(elem('span', '', 'fas fa-' + icon));
+                b.title = label;
+                b.setAttribute('aria-label', label);
+            }
+            b.onclick = click;
+            return b;
+        }
+        function table(parent, labels) {
+            const wrap = elem('div', null, 'div-table-responsive-no-min');
+            const grid = elem('table', null, 'noborder centpercent');
+            const tr = grid.createTHead().insertRow();
+            tr.className = 'liste_titre';
+            labels.forEach(label => tr.append(elem('th', label)));
+            wrap.append(grid);
+            parent.append(wrap);
+            const body = grid.createTBody();
+            return (...values) => {
+                const row = body.insertRow();
+                row.className = 'oddeven';
+                values.forEach(value => row.insertCell().append(value ?? '—'));
+                return row;
+            };
+        }
+        function details(parent, label, open = false) {
+            const box = elem('details');
+            box.open = open;
+            box.append(elem('summary', label));
+            parent.append(box);
+            return box;
+        }
+        let day = clone(cfg.demo), demo = true, seq = 100, pending = false, revision = 0, queued = false;
+        let manual = null, timer;
+        const editor = elem('div'), status = elem('div', null, 'lr-status'), results = elem('div');
+        status.setAttribute('role', 'status');
+        root.append(editor, status, results);
+        const modes = ['balanced', 'travel', 'due', 'custom'];
+        const weather = ['unknown', 'indoor', 'safe', 'risk', 'blocked'];
+        const cloneDay = () => clone(day);
+        function field(label, obj, key, kind = 'text', options = null, after = null) {
+            const wrap = elem('label', label);
+            const input = elem(options ? 'select' : 'input');
+            if (options) {
+                for (const [value, name] of Array.isArray(options) ? options.map(k => [k,t(k)]) : Object.entries(options)) {
+                    input.add(new Option(name, value));
+                }
+            } else input.type = kind;
+            input.setAttribute('aria-label',label);
+            input.value = obj[key] ?? '';
+            if (options && input.selectedIndex < 0) input.selectedIndex = 0;
+            if (kind === 'number') { input.min = 0; input.step = 'any'; }
+            if (kind === 'text') input.maxLength = 100;
+            input.onchange = () => {
+                const v = input.value;
+                obj[key] = v === '' ? null : kind === 'number' ? Number(v) : kind === 'bool' ? v === 'true' : v;
+                if (after) after();
+                schedule();
+            };
+            wrap.append(input);
+            return wrap;
+        }
+        function toggle(label, obj, key) {
+            return field(label, obj, key, 'bool', {false:t('no'),true:t('yes')});
+        }
+        function group(parent, ...items) {
+            const node = elem('div', null, 'lr-group');
+            node.append(...items);
+            parent.append(node);
+            return node;
+        }
+        function ranges(parent, label, pairs, optional = true) {
+            const box = elem('div');
+            parent.append(box);
+            function draw() {
+                box.replaceChildren();
+                pairs.forEach((range,i) => {
+                    const line = group(box, field(label,range,0,'time'),field(t('until'),range,1,'time'));
+                    if (optional || pairs.length > 1) line.append(button(t('remove'),()=>{pairs.splice(i,1);draw();schedule();},'minus'));
+                });
+                box.append(button('+ '+label,()=>{pairs.push(['13:00','14:00']);draw();schedule();}));
+            }
+            draw();
+        }
+        const options = () => Object.fromEntries(day.jobs.map(j=>[j.id,j.name]));
+        function drawEditor(open = '') {
+            editor.replaceChildren();
+            const top = group(editor,elem('strong',demo ? t('demo') : t('manual'),'badge badge-status4'),
+                elem('span', t('notice')+' · '+day.timezone),
+                button(t('reset'),()=>reset(true)), button(t('blank'),()=>reset(false)));
+            top.classList.add('lr-top');
+            const controls = group(editor,field(t('date'),day,'date','date'),field(t('depot'),day,'depot'),
+                field(t('start'),day,'start','time'),field(t('end'),day,'end','time'),
+                field(t('limit'),day,'tolerance','number',Object.fromEntries(Array.from({length:17},(_,i)=>[i*15,i ? '+'+i*15+' min' : t('strict')]))),
+                field(t('mode'),day,'mode','text',modes,()=>drawEditor(open)));
+            if (day.mode === 'custom') ['travel','due','weather'].forEach((key,i)=>controls.append(field(t(key)+' %',day.weights,i,'number')));
+            controls.append(button(t('calculate'),()=>{manual=null;schedule(0);}));
+            const team = details(editor,t('team')+' ('+day.staff.length+') · '+t('breaks'),open==='team');
+            ranges(team,t('breaks'),day.breaks);
+            team.append(elem('p',t('calendar')+' '+(cfg.leave ? t('leave') : t('noLeave'))));
+            day.staff.forEach((member,i)=>{
+                const line = group(team,field(t('origin'),member,'user','number',{'':t('manual'),...cfg.people},()=>drawEditor('team')));
+                if (!member.user) line.append(field(t('member'),member,'name'));
+                ranges(line,t('free'),member.free,false);
+                ranges(line,t('busy'),member.busy);
+                line.append(button(t('remove'),()=>{day.staff.splice(i,1);drawEditor('team');schedule();},'trash'));
+            });
+            team.append(button(t('addStaff'),()=>{
+                day.staff.push({id:'T'+seq++,name:t('member')+' '+(day.staff.length+1),free:[[day.start,day.end]],busy:[]});
+                drawEditor('team');schedule();
+            }));
+            const jobs = details(editor,t('jobs')+' ('+day.jobs.length+')',open==='jobs'||open.startsWith('V'));
+            jobs.append(elem('p',t('durationHint')));
+            day.jobs.forEach((job,i)=>{
+                const box = details(jobs,job.name+' · '+job.place+' · '+(job.duration ? job.duration+' min' : t('duration')),open==='V'+job.id);
+                const edit = ()=>drawEditor('V'+job.id);
+                group(box,field(t('name'),job,'name'),field(t('place'),job,'place'),
+                    field(t('status'),job,'status','text',['due','urgent','upcoming','ineligible']),
+                    field(t('dateDue'),job,'due','date'),field(t('fixed'),job,'lock','time'),
+                    field(t('minutes'),job,'duration','number'),field(t('prep'),job,'prep','number'),
+                    field(t('confidence'),job,'confidence','text',['manual','low','medium','high']),toggle(t('isolated'),job,'isolated'));
+                ranges(box,t('windowTitle'),job.windows,false);
+                job.services.forEach((s,k)=>{
+                    const line = group(box,field(t('service'),s,'name'),field(t('staffMin'),s,'staff','number'),
+                        field(t('serviceTime'),s,'minutes','number'),field(t('weather'),s,'weather','text',weather));
+                    if (job.services.length>1) line.append(button(t('remove'),()=>{job.services.splice(k,1);edit();schedule();},'trash'));
+                });
+                box.append(button(t('addService'),()=>{job.services.push({name:t('service'),staff:1,weather:'unknown'});edit();schedule();}));
+                group(box,field(t('price')+' '+cfg.currency,job,'amount','number'),field(t('package'),job,'package'),
+                    toggle(t('included'),job,'included'),button(t('delete'),()=>{
+                        if (manual?.order.includes(job.id)) manual=null;
+                        day.jobs.splice(i,1);delete day.matrix[job.id];
+                        Object.values(day.matrix).forEach(line=>delete line[job.id]);
+                        drawEditor('jobs');schedule();
+                    }));
+            });
+            jobs.append(button(t('addJob'),()=>{
+                const id = 'J'+seq++;
+                day.jobs.push({id,name:t('visit')+' '+(day.jobs.length+1),place:'',duration:null,status:'due',windows:[[day.start,day.end]],
+                    services:[{name:t('service'),staff:1,weather:'unknown'}]});
+                day.matrix[id]={};drawEditor('V'+id);schedule();
+            }));
+            const roads = details(editor,t('matrix'),open==='matrix');
+            roads.append(elem('p',t('roads')));
+            const places = {D:day.depot,...options()};
+            const matrixRow = table(roads,[t('fromTo'),...Object.values(places)]);
+            for (const [a,name] of Object.entries(places)) {
+                matrixRow(name,...Object.keys(places).map(b=>{
+                    if (a===b) return '—';
+                    const box = field(name+' → '+places[b],day.matrix[a],b,'number');
+                    box.className='lr-road';
+                    return box;
+                }));
+            }
+            const later = details(editor,t('reports'),open==='reports');
+            later.append(elem('p',t('reportHint')));
+            day.alternatives = day.alternatives || [];
+            day.alternatives.forEach((slot,i)=>{
+                const line = group(later,field(t('date'),slot,'date','date'),field(t('visit'),slot,'id','text',options()),
+                    field(t('windowTitle'),slot,'a','time'),field(t('until'),slot,'b','time'),
+                    field(t('weather'),slot,'weather','text',weather),button(t('remove'),()=>{day.alternatives.splice(i,1);drawEditor('reports');schedule();},'trash'));
+                line.append(elem('span',t('confirmFree')),toggle(t('verified'),slot,'verified'));
+            });
+            later.append(button(t('addSlot'),()=>{if(day.jobs.length){day.alternatives.push({id:day.jobs[0].id,a:day.start,b:day.end,weather:'unknown',verified:false});drawEditor('reports');}}));
+        }
+        function reset(example) {
+            if (!window.confirm(t('replace'))) return;
+            const mode = day.mode;
+            demo = example; manual = null;
+            day = clone(cfg.demo);day.mode=mode;
+            if (!example) { day.jobs=[];day.alternatives=[];day.staff=[];day.matrix={D:{}};day.depot=''; }
+            drawEditor(example?'':'team');schedule();
+        }
+        function schedule(ms = 80) {
+            revision++;
+            clearTimeout(timer);
+            status.textContent=t('loading');
+            timer=setTimeout(run,ms);
+        }
+        async function run() {
+            if (pending) {queued=true;return;}
+            pending=true;
+            const current=revision;
+            try {
+                const data = cloneDay();
+                data.future={};
+                for(const slot of data.alternatives) {
+                    const job=data.jobs.find(j=>j.id===slot.id);
+                    if (!slot.date || !slot.verified || !job) continue;
+                    const next=data.future[slot.date] ||= {staff:data.staff,windows:{},weather:{}};
+                    (next.windows[slot.id] ||= []).push([slot.a,slot.b]);
+                    next.weather[slot.id]=job.services.map(()=>slot.weather);
+                }
+                delete data.alternatives;
+                if (manual) data.order=manual.order;
+                const body = new URLSearchParams({token:cfg.token,scenario:JSON.stringify(data)});
+                const response=await fetch(location.pathname,{method:'POST',body});
+                const payload=await response.json();
+                if (payload.token) cfg.token=payload.token;
+                if(current!==revision) return;
+                if(payload.error) throw Error(t('invalid')+' · '+t(payload.error));
+                render(payload.result,payload.loaded);
+            } catch(e) {
+                if(current===revision){
+                    status.textContent=e.message.startsWith(t('invalid')) ? e.message : t('connection');
+                    results.replaceChildren();
+                }
+            } finally {
+                pending=false;
+                if(queued){queued=false;run();}
+            }
+        }
+        function render(result,loaded) {
+            const routes=result.routes, jobs=result.jobs;
+            results.replaceChildren();
+            status.textContent=[routes.length+' '+t('found'),t('matrix')+' · '+(demo?t('demo'):t('manual'))+' '+loaded,
+                t('attempts')+' '+result.attempts,result.limited?t('limited'):'',!manual&&routes.length<3?t('few'):''].filter(Boolean).join(' · ');
+            if (manual) {
+                group(results,elem('strong',t('edit')),button(t('back'),()=>{manual=null;schedule(0);}));
+            }
+            if (routes.length) {
+                const compare=table(results,['#',t('visits'),t('team'),t('return'),t('total'),t('travel'),t('site'),t('load'),t('wait'),t('pause'),t('unused'),t('weather'),t('price'),t('score')]);
+                routes.forEach((r,i)=>{
+                    const line=compare(button('N° '+(i+1),()=>document.getElementById('lr-'+i).scrollIntoView({block:'center'})),
+                        r.order.length,r.team ? Object.values(r.team).join(', ') : '—',minute(r.return)+(r.overtime?' (+'+r.overtime+' min)':''),
+                        hours(r.total),r.travel+' min',hours(r.site),hours(r.personMinutes),r.wait+' min',r.pause+' min',r.unused+' min',
+                        r.unknown?t('unknown'):r.parts[2]<100?t('risk'):t('safe'),r.price??t('unknown'),r.score.toFixed(1));
+                    if(r.overtime) line.cells[3].className='warning';
+                });
+                results.append(elem('p',t('scoreHelp')+' · '+result.weights.join(' / ')+' % · '+t('caution'),'opacitymedium'));
+            }
+            if (result.failure) {
+                const f=result.failure;
+                results.append(elem('p',[t('impossible'),jobs[f.id]?.name,t(f.error),f.fixed!=null?t('fixed')+' '+minute(f.fixed):'',
+                    f.arrival!=null?t('arrival')+' '+minute(f.arrival):'',f.overtime?'+'+f.overtime+' min':''].filter(Boolean).join(' · '),'warning'));
+                for (const [id,at] of Object.entries(result.locks)) results.append(elem('p',jobs[id].name+' · '+t('fixed')+' '+minute(at)));
+            }
+            (routes.length?routes:[result.failure]).forEach((r,i)=>{
+                const box=elem('section',null,'lr-route');box.id='lr-'+i;results.append(box);
+                const order=manual?.order || r.order || [];
+                if(r.order) {
+                    const heading=group(box,elem('strong','N° '+(i+1)+' · '+day.depot+' '+day.start+' → '+minute(r.return)),
+                        elem('span',Object.values(r.team).join(' + ')),elem('span',t('returnDrive')+' '+r.back+' min'));
+                    if(manual) heading.append(elem('strong','Δ '+t('return')+' '+(r.return-manual.baseline)+' min'));
+                    if(r.overtime) box.append(elem('strong',t('overtime')+' +'+r.overtime+' min','warning'));
+                    box.append(elem('div',[t('travel'),t('due'),t('weather')].map((k,n)=>t(k)+' '+(r.parts[n]===null?t('unknown'):r.parts[n].toFixed(1)+'/100')).join(' · '),'opacitymedium'));
+                }
+                if(order.length) {
+                    const row=table(box,[t('order'),t('visit'),t('travel'),t('arrival'),t('slot'),t('minutes'),t('staffMin'),t('dateDue'),t('weather'),t('fixed')]);
+                    const editOrder=next=>{manual={order:next,baseline:manual?.baseline??r.return};schedule(0);};
+                    order.forEach((id,pos)=>{
+                        const j=jobs[id],s=r.stops?.[pos],job=day.jobs.find(x=>x.id===id);
+                        if (!job) return;
+                        const actions=elem('span',null,'lr-nowrap');
+                        for (const delta of [-1,1]) {
+                            const target=pos+delta;
+                            const move=button(t(delta<0?'up':'down')+' · '+j.name,()=>{
+                                const next=order.slice();[next[pos],next[target]]=[next[target],next[pos]];editOrder(next);
+                            },delta<0?'arrow-up':'arrow-down');
+                            move.disabled=target<0||target>=order.length||j.lock!==null;
+                            actions.append(move);
+                        }
+                        const name=elem('span',j.name+(j.isolated?' · '+t('isolated'):''));
+                        name.append(elem('small',j.place+' · '+t(j.status)));
+                        const duration=elem('input');duration.type='number';duration.min=1;duration.max=1440;
+                        duration.value=j.duration??'';duration.setAttribute('aria-label',t('minutes')+' · '+j.name);
+                        duration.onchange=()=>{
+                            job.duration=duration.value===''?null:Number(duration.value);
+                            job.confidence='manual';drawEditor();editOrder(order);
+                        };
+                        const time=elem('span');time.append(duration,elem('small',t(j.confidence)));
+                        const lock=button(j.lock!==null?t('unlock'):t('lock'),()=>{
+                            job.lock=j.lock!==null?null:minute(s.begin);
+                            drawEditor();editOrder(order);
+                        },j.lock!==null?'lock':'unlock');
+                        lock.disabled=!s&&j.lock===null;
+                        row(actions,name,s?s.drive+' min':'—',s?minute(s.arrive):'—',s?minute(s.begin)+' – '+minute(s.time):'—',
+                            time,j.required,j.due?(j.due+(j.late>0?' · +'+j.late+' '+t('days'):'')):'—',
+                            j.weather.map(([service,w])=>service+' · '+t(w)).join(' / ')||t('unknown'),lock);
+                    });
+                }
+                if(Object.keys(r.excluded).length) {
+                    const list=details(box,t('excluded')+' ('+Object.keys(r.excluded).length+')',i===0);
+                    for (const [id,reason] of Object.entries(r.excluded)) {
+                        const j=jobs[id],slot=result.reports[id];
+                        const line=group(list,elem('strong',j.name),elem('span',reason.split(',').map(t).join(' / ')));
+                        if(slot) {
+                            line.append(elem('span',t('suggest')+' '+slot.date+' '+minute(slot.at)+' → '+minute(slot.return)+' · '+Object.values(slot.team).join(', ')),
+                                button(t('accept'),()=>{
+                                    const future=day.alternatives.find(a=>a.id===id&&a.date===slot.date&&a.verified);
+                                    if(!future || !window.confirm(t('replace'))) return;
+                                    day.date=slot.date;
+                                    day.jobs=day.jobs.filter(job=>job.id===id);
+                                    day.jobs[0].windows=[[future.a,future.b]];
+                                    day.jobs[0].services.forEach(s=>{if(s.weather!=='indoor')s.weather=future.weather;});
+                                    day.alternatives=[];manual=null;drawEditor();schedule();
+                                }),
+                                button(t('review'),()=>{drawEditor('reports');editor.lastChild.scrollIntoView();}),
+                                button(t('ignore'),()=>line.replaceChildren(elem('span',j.name+' · '+t('excluded')))));
+                        }
+                    }
+                }
+            });
+        }
+        drawEditor();
+        schedule(0);
+    }
+    if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});
+    else start();
+})();

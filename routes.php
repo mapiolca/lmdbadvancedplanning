@@ -1,0 +1,92 @@
+<?php
+$res = @include __DIR__.'/../../main.inc.php';
+if (!$res) $res = @include __DIR__.'/../main.inc.php';
+if (!$res) exit('Dolibarr unavailable');
+
+if (!isModEnabled('lmdbadvancedplanning') || !isModEnabled('projet') || !$user->id || $user->socid
+	|| (!$user->hasRight('projet','lire') && !$user->hasRight('projet','all','lire'))) {
+	accessforbidden();
+}
+require_once __DIR__.'/class/routesource.class.php';
+require_once __DIR__.'/class/routeavailability.class.php';
+require_once __DIR__.'/class/routedemo.class.php';
+$langs->load('lmdbadvancedplanning@lmdbadvancedplanning');
+$entity = (int)$conf->entity;
+$zone = date_default_timezone_get();
+$availability = new LmdbRouteAvailability($db,$user,$entity);
+$mode = $user->conf->LMDB_ROUTE_MODE ?? 'balanced';
+$modes = array_merge(array_keys(LmdbDailyRoute::MODES),['custom']);
+if (!in_array($mode,$modes,true)) $mode = 'balanced';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+	header('Content-Type: application/json; charset=utf-8');
+	header('Cache-Control: no-store');
+	$token = GETPOST('token','alpha',2);
+	if (!is_string($token) || $token === '' || !hash_equals((string)currentToken(),$token)) accessforbidden();
+	$response = ['token'=>newToken()];
+	try {
+		$raw = GETPOST('scenario','none',2);
+		if (!is_string($raw) || strlen($raw)>131072) throw new InvalidArgumentException('size');
+		$input = json_decode($raw,true,24,JSON_THROW_ON_ERROR);
+		if (!is_array($input) || !is_array($input['jobs'] ?? null) || !is_array($input['staff'] ?? null)) throw new InvalidArgumentException('jobs');
+		$day = (new LmdbManualRouteV1($input,$entity,$zone))->day();
+		// Validate the full request before querying the user's authorised calendars.
+		new LmdbDailyRoute($day,$entity);
+		$allowed = $availability->candidates();
+		$day['staff'] = $availability->apply($day['staff'],$day['date'],$allowed);
+		$cacheId = $entity.'-'.((int)$user->id);
+		$cache = $_SESSION['lmdb_route_matrix'][$cacheId] ?? [];
+		$day = LmdbRouteMatrixV1::prepare($day,$cache,time());
+		$_SESSION['lmdb_route_matrix'][$cacheId] = $cache;
+		$order = $input['order'] ?? null;
+		if ($order !== null && (!is_array($order) || array_values($order)!==$order)) throw new InvalidArgumentException('order');
+		$result = (new LmdbDailyRoute($day,$entity))->solve($order);
+		$future = $input['future'] ?? [];
+		if (!is_array($future) || count($future)>6) throw new InvalidArgumentException('date');
+		foreach ($future as $date=>$slot) {
+			if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date) || !is_array($slot)
+				|| !is_array($slot['staff'] ?? null) || count($slot['staff'])>80) throw new InvalidArgumentException('date');
+			$future[$date]['staff'] = $availability->apply($slot['staff'],$date,$allowed);
+		}
+		$excluded = [];
+		foreach ($result['routes'] ?: [$result['failure']] as $route) {
+			$excluded += $route['excluded'];
+		}
+		$result['reports'] = LmdbRouteReportsV1::suggest($day,$future,array_keys($excluded));
+		foreach ($result['routes'] as &$route) {
+			$route['price'] = $route['amount'] === null ? null : price(price2num($route['amount'],'MT'),0,$langs,1,-1,-1,$conf->currency);
+		}
+		unset($route);
+		if ($result['limited']) dol_syslog('LmdbDailyRoute bounded search attempts='.$result['attempts'],LOG_INFO);
+		if ($day['mode'] !== $mode) {
+			require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
+			if (dol_set_user_param($db,$conf,$user,['LMDB_ROUTE_MODE'=>$day['mode']]) < 0) throw new RuntimeException('mode');
+		}
+		$response['result'] = $result;
+		$response['loaded'] = date('H:i:s',$cache['at']);
+	} catch (InvalidArgumentException $e) {
+		$response['error'] = $e->getMessage();
+	} catch (Throwable $e) {
+		dol_syslog('LmdbDailyRoute simulation '.get_class($e).' line '.$e->getLine(),LOG_ERR);
+		$response['error'] = 'invalid';
+	}
+	echo json_encode($response,JSON_INVALID_UTF8_SUBSTITUTE);
+	$db->close();
+	exit;
+}
+$demo = (new LmdbRouteDemoV1($entity,date('Y-m-d',strtotime('next monday')),$zone))->day();
+$demo['mode'] = $mode;
+$strings = [];
+foreach (file(__DIR__.'/langs/en_US/lmdbadvancedplanning.lang', FILE_IGNORE_NEW_LINES) as $line) {
+	if (strpos($line,'LmdbRoute_') !== 0) continue;
+	$key = explode('=',$line,2)[0];
+	$strings[substr($key,10)] = $langs->transnoentities($key);
+}
+$config = ['demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,'token'=>newToken(),
+	'currency'=>$conf->currency,'leave'=>isModEnabled('holiday')];
+llxHeader('', $langs->trans('LmdbRoutes'), '', '', 0, 0,
+	['/lmdbadvancedplanning/js/routes.js?v='.filemtime(__DIR__.'/js/routes.js')],
+	['/lmdbadvancedplanning/css/routes.css?v='.filemtime(__DIR__.'/css/routes.css')]);
+print load_fiche_titre($langs->trans('LmdbRoutes'),'<a href="'.dol_buildpath('/lmdbadvancedplanning/planning.php',1).'">'.$langs->trans('LmdbPlanning').'</a>','project');
+print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
+llxFooter();
+$db->close();
