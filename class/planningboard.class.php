@@ -138,7 +138,7 @@ class LmdbPlanningBoard
         }
         $tasks = array();
         $sql = 'SELECT t.rowid, t.fk_projet, t.ref, t.label, t.dateo, t.datee,'
-            .' p.ref AS project_ref, p.title AS project_title, e.lmdb_required_staff'
+            .' p.ref AS project_ref, p.title AS project_title, p.public AS project_public, e.lmdb_required_staff'
             .' FROM '.$table.' t JOIN '.MAIN_DB_PREFIX.'projet p ON p.rowid = t.fk_projet'
             .' LEFT JOIN '.$table.'_extrafields e ON e.fk_object = t.rowid WHERE '.$scope
             .' ORDER BY p.ref, p.rowid, t.rang, t.rowid';
@@ -146,6 +146,7 @@ class LmdbPlanningBoard
             $tasks[(int) $row->rowid] = array(
                 'id' => (int) $row->rowid,
                 'project' => (int) $row->fk_projet,
+                'projectPublic' => (int) $row->project_public,
                 'projectRef' => $row->project_ref,
                 'projectTitle' => $row->project_title,
                 'projectLabel' => trim($row->project_ref.' · '.$row->project_title),
@@ -186,16 +187,17 @@ class LmdbPlanningBoard
             if (!isset($projectLinks[$task['project']])) {
                 $project = new Project($this->db);
                 $project->id = $task['project'];
+                $project->public = $task['projectPublic'];
                 $project->ref = dol_escape_htmltag((string) $task['projectRef']);
-                $projectLinks[$project->id] = $project->getNomUrl(0, '', 0, '', ' - ', 1, 0);
+                $projectLinks[$project->id] = $project->getNomUrl(1, '', 0, '', ' - ', 1, 0);
             }
             $task['projectHtml'] = $projectLinks[$task['project']];
             $item = new Task($this->db);
             $item->id = $task['id'];
             $item->fk_project = $task['project'];
             $item->ref = dol_escape_htmltag((string) $task['ref']);
-            $task['taskHtml'] = $item->getNomUrl(0, '', 'task', 0, ' - ', 1, 0);
-            unset($task['startTime'], $task['endTime']);
+            $task['taskHtml'] = $item->getNomUrl(2, '', 'task', 0, ' - ', 1, 0);
+            unset($task['startTime'], $task['endTime'], $task['projectPublic']);
             $task['days'] = (object) array_filter($task['days'], static function ($date) use ($first, $last) {
                 return $date >= $first && $date <= $last;
             }, ARRAY_FILTER_USE_KEY);

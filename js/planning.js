@@ -208,7 +208,7 @@
             template.innerHTML = html || '';
             const link = template.content.querySelector('a');
             if (!link) return el('span', fallback);
-            if (label) link.append(' · ' + label);
+            if (label) link.append(label);
             link.title = fallback;
             return link;
         }
@@ -221,7 +221,9 @@
             title.scope = 'row';
             title.rowSpan = 2;
             const summary = el('div', undefined, 'lmdb-task-line');
-            const link = planningLink(task.taskHtml, task.label, task.ref + ' · ' + task.label);
+            const label = task.label?.trim() || task.ref;
+            const link = planningLink(task.taskHtml, label, label);
+            if (task.label?.trim()) link.title = task.ref + ' · ' + label;
             summary.append(link, el('span', '', 'lmdb-editors'));
             const datesAndStaff = el('div', undefined, 'lmdb-fields');
             for (const [prop, label] of [['start', 'Début'], ['end', 'Fin'], ['required', 'Requis']]) {
@@ -261,7 +263,7 @@
                     const row = el('tr', undefined, 'lmdb-project');
                     const title = cell('th', undefined, 0, 'lmdb-fixed');
                     title.scope = 'row';
-                    title.append(planningLink(task.projectHtml, task.projectTitle, task.projectLabel));
+                    title.append(planningLink(task.projectHtml, task.projectTitle ? ' · ' + task.projectTitle : '', task.projectLabel));
                     row.append(title, cell('td', '', 0, 'lmdb-state'), cell('td', '', days.length));
                     body.append(row);
                     project = task.project;
