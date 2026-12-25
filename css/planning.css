@@ -84,17 +84,19 @@
 }
 
 .lmdb-grid th { background: var(--lmdb-heading); }
-.lmdb-grid thead .liste_titre th {
+#lmdb-grid thead tr.liste_titre { height: 19px; font: inherit; }
+#lmdb-grid thead tr.liste_titre th {
     background: var(--colorbacktitle1, var(--lmdb-heading));
     color: var(--colortexttitle, var(--lmdb-ink));
     height: 19px;
     padding-block: 1px;
+    min-height: 0;
     font: inherit;
     font-weight: 600;
 }
-.lmdb-grid thead .liste_titre th.lmdb-weekend { background: var(--lmdb-weekend); color: var(--lmdb-ink); }
+#lmdb-grid thead tr.liste_titre th.lmdb-weekend { background: var(--lmdb-weekend); color: var(--lmdb-ink); }
 .lmdb-grid .lmdb-project > * { background: var(--colorbacklinebreak, var(--lmdb-heading)); }
-.lmdb-grid .lmdb-project a { font-weight: 600; }
+#lmdb-grid .lmdb-project a { font-weight: 600; }
 .lmdb-grid tbody .lmdb-state { font-weight: 400; }
 .lmdb-grid th.lmdb-fixed {
     position: sticky;
