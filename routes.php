@@ -3,7 +3,7 @@ $res = @include __DIR__.'/../../main.inc.php';
 if (!$res) $res = @include __DIR__.'/../main.inc.php';
 if (!$res) exit('Dolibarr unavailable');
 
-if (!isModEnabled('lmdbadvancedplanning') || !isModEnabled('projet') || !$user->id || $user->socid
+if (!isModEnabled('lmdbadvancedplanning') || !isModEnabled('projet') || (int) ($conf->entity ?? 0) <= 0 || (int) $user->id <= 0 || $user->socid
 	|| (!$user->hasRight('projet','lire') && !$user->hasRight('projet','all','lire'))) {
 	accessforbidden();
 }
@@ -41,7 +41,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		$cacheId = $entity.'-'.((int)$user->id);
 		$cache = $_SESSION['lmdb_route_matrix'][$cacheId] ?? [];
 		$day = LmdbRouteMatrixV1::prepare($day,$cache,time());
-		$_SESSION['lmdb_route_matrix'][$cacheId] = $cache;
 		$order = $input['order'] ?? null;
 		if ($order !== null && (!is_array($order) || array_values($order)!==$order)) throw new InvalidArgumentException('order');
 		$result = (new LmdbDailyRoute($day,$entity))->solve($order);
@@ -67,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
 			if (dol_set_user_param($db,$conf,$user,['LMDB_ROUTE_MODE'=>$day['mode']]) < 0) throw new RuntimeException('mode');
 		}
+		$_SESSION['lmdb_route_matrix'][$cacheId] = $cache;
 		$response['result'] = $result;
 		$response['loaded'] = date('H:i:s',$cache['at']);
 	} catch (InvalidArgumentException $e) {

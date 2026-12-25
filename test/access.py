@@ -13,13 +13,25 @@ if (PHP_SAPI !== 'cli') exit;
 $test = $argv[1];
 $_SERVER['REQUEST_METHOD'] = in_array($test,['denied-get','external','inactive','local-only']) ? 'GET' : 'POST';
 $conf = (object)['entity'=>2,'currency'=>'EUR'];
+if ($test==='no-entity') $conf->entity=0;
+$_SESSION['lmdb_route_matrix']=['1-8'=>['at'=>11],'2-9'=>['at'=>12]];
+register_shutdown_function(function () use ($test) {
+    $cache=$_SESSION['lmdb_route_matrix'];
+    if ($test==='ok' || $test==='standard') {
+        if (!isset($cache['2-8']['matrix'])) exit(8);
+        unset($cache['2-8']);
+    }
+    if ($cache!==['1-8'=>['at'=>11],'2-9'=>['at'=>12]]) exit(9);
+});
 $user = new class {
     public $id=8, $admin=true, $socid=0;
     public function hasRight(...$keys) {
         global $test;
+        if ($test==='no-entity') return true;
         return !in_array($test,['denied-get','denied-post']) && $keys===['projet','lire'];
     }
 };
+if ($test==='standard') $user->admin=false;
 if ($test==='anonymous') $user->id=0;
 if ($test==='external') $user->socid=4;
 $db = new class { public function close() {} };
@@ -52,6 +64,7 @@ function GETPOST($key,$filter,$method) {
 return 1;
 """
 tests = {
+    'standard':'ok','no-entity':'refused',
     'anonymous':'refused','oversize':'size','array-input':'size','bad-order':'order',
     'denied-get':'refused','denied-post':'refused','external':'refused','inactive':'refused',
     'missing':'refused','invalid':'refused','array':'refused','other':'entity','job':'identity',
@@ -66,7 +79,7 @@ with tempfile.TemporaryDirectory(dir=root / 'test') as work:
         for file in ('routes.php','compare.php'):
             shutil.copyfile(root/file,dest/file)
         shutil.copytree(root/'class',dest/'class')
-        for page, cases in [('routes.php',tests),('compare.php',{'local-only':'refused','external':'refused','inactive':'refused'})]:
+        for page, cases in [('routes.php',tests),('compare.php',{'no-entity':'refused','local-only':'refused','external':'refused','inactive':'refused'})]:
             for case, expected in cases.items():
                 output = subprocess.check_output(['php',str(dest/page),case],text=True)
                 if expected=='refused':
@@ -77,4 +90,4 @@ with tempfile.TemporaryDirectory(dir=root / 'test') as work:
                         assert len(response['result']['routes'])==3,case
                     else:
                         assert response.get('error')==expected and 'result' not in response,case
-        print(folder,len(tests)+3,'checks OK')
+        print(folder,len(tests)+4,'checks OK')

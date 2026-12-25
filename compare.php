@@ -2,7 +2,7 @@
 $res = @include __DIR__.'/../../main.inc.php';
 if (!$res) $res = @include __DIR__.'/../main.inc.php';
 if (!$res) exit;
-if (!isModEnabled('lmdbadvancedplanning') || !isModEnabled('projet') || !$user->id || $user->socid
+if (!isModEnabled('lmdbadvancedplanning') || !isModEnabled('projet') || (int) ($conf->entity ?? 0) <= 0 || (int) $user->id <= 0 || $user->socid
 	|| !$user->hasRight('projet','all','lire')) accessforbidden();
 require_once __DIR__.'/class/planningsnapshot.class.php';
 $langs->loadLangs(['projects','lmdbadvancedplanning@lmdbadvancedplanning']);
