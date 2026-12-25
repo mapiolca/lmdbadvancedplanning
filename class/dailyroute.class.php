@@ -247,7 +247,8 @@ final class LmdbDailyRoute
 			$risk += $j['risk'];
 			$unknown = $unknown || $j['unknown'];
 			if (!$j['included']) {
-				if (array_key_exists($j['package'],$fees) && $fees[$j['package']] !== $j['amount']) $fees[$j['package']] = null;
+				$old = $fees[$j['package']] ?? null;
+				if (array_key_exists($j['package'],$fees) && ($old === null || $j['amount'] === null || $old != $j['amount'])) $fees[$j['package']] = null;
 				else $fees[$j['package']] = $j['amount'];
 			}
 			$from = $id;

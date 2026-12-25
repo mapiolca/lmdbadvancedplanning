@@ -20,3 +20,10 @@
 #lmdb-routes td, #lmdb-routes th { padding:.25rem .4rem; text-align:left; }
 #lmdb-routes small { display:block; opacity:.8; }
 #lmdb-routes .warning { color:#973500; }
+#lmdb-routes .lr-compare td, #lmdb-routes .lr-compare th { white-space:nowrap; padding:.25rem; }
+#lmdb-routes .lr-compare td:not(:first-child), #lmdb-routes .lr-compare th:not(:first-child) { text-align:center; }
+#lmdb-routes .lr-compare td:last-child { font-weight:600; }
+#lmdb-routes .lr-route table { min-width:52rem; }
+#lmdb-routes .lr-route td { vertical-align:middle; }
+#lmdb-routes .lr-route small { font-size:.9em; }
+#lmdb-routes .lr-route .button { padding:.23rem .34rem; }

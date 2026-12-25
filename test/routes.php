@@ -94,4 +94,14 @@ foreach (['entity','identity','weights','time','tolerance'] as $bad) {
 	if ($bad==='tolerance') $x['tolerance']=7;
 	try {solveDay($x);throw new RuntimeException($bad);} catch (InvalidArgumentException $e) { verifyRoute($e->getMessage()===$bad,$bad); }
 }
+require_once __DIR__.'/../class/routedemo.class.php';
+$demo=(new LmdbRouteDemoV1(1,'2026-12-28','Europe/Paris'))->day();
+$routes=solveDay($demo)['routes'];
+verifyRoute(array_column($routes,'return')===[913,934,934],'demo returns');
+verifyRoute(array_column($routes,'amount')===[790,790,790],'demo fees');
+foreach ($routes as $route) {
+	verifyRoute($route['stops'][1]['begin']===615 && $route['order'][1]==='B','demo lock');
+}
+$future['2026-12-22']['weather']=['A'=>['indoor']];
+verifyRoute(!LmdbRouteReportsV1::suggest($d,$future,['A']),'outdoor stays outdoor');
 echo "$count tests OK\n";

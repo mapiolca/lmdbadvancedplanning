@@ -73,6 +73,7 @@
             input.onchange = () => {
                 const v = input.value;
                 obj[key] = v === '' ? null : kind === 'number' ? Number(v) : kind === 'bool' ? v === 'true' : v;
+                if (key==='name' && obj.services) drawEditor('V'+obj.id);
                 if (after) after();
                 schedule();
             };
@@ -238,19 +239,22 @@
                 group(results,elem('strong',t('edit')),button(t('back'),()=>{manual=null;schedule(0);}));
             }
             if (routes.length) {
-                const compare=table(results,['#',t('visits'),t('team'),t('return'),t('total'),t('travel'),t('site'),t('load'),t('wait'),t('pause'),t('unused'),t('weather'),t('price'),t('score')]);
+                const compare=table(results,['#',t('visits'),t('team'),t('return'),t('total'),t('travel'),t('site'),t('weather'),t('price'),t('score')]);
                 routes.forEach((r,i)=>{
+                    const count=elem('span',Object.keys(r.team).length);
+                    count.title=Object.values(r.team).join(', ');
                     const line=compare(button('N° '+(i+1),()=>document.getElementById('lr-'+i).scrollIntoView({block:'center'})),
-                        r.order.length,r.team ? Object.values(r.team).join(', ') : '—',minute(r.return)+(r.overtime?' (+'+r.overtime+' min)':''),
-                        hours(r.total),r.travel+' min',hours(r.site),hours(r.personMinutes),r.wait+' min',r.pause+' min',r.unused+' min',
+                        r.order.length,count,minute(r.return)+(r.overtime?' (+'+r.overtime+' min)':''),
+                        hours(r.total),r.travel+' min',hours(r.site),
                         r.unknown?t('unknown'):r.parts[2]<100?t('risk'):t('safe'),r.price??t('unknown'),r.score.toFixed(1));
+                    line.closest('table').classList.add('lr-compare');
                     if(r.overtime) line.cells[3].className='warning';
                 });
                 results.append(elem('p',t('scoreHelp')+' · '+result.weights.join(' / ')+' % · '+t('caution'),'opacitymedium'));
             }
             if (result.failure) {
                 const f=result.failure;
-                results.append(elem('p',[t('impossible'),jobs[f.id]?.name,t(f.error),f.fixed!=null?t('fixed')+' '+minute(f.fixed):'',
+                results.append(elem('p',[t('impossible'),jobs[f.id]?.name,t(f.error==='weather'?'blocked':f.error),f.fixed!=null?t('fixed')+' '+minute(f.fixed):'',
                     f.arrival!=null?t('arrival')+' '+minute(f.arrival):'',f.overtime?'+'+f.overtime+' min':''].filter(Boolean).join(' · '),'warning'));
                 for (const [id,at] of Object.entries(result.locks)) results.append(elem('p',jobs[id].name+' · '+t('fixed')+' '+minute(at)));
             }
@@ -260,12 +264,14 @@
                 if(r.order) {
                     const heading=group(box,elem('strong','N° '+(i+1)+' · '+day.depot+' '+day.start+' → '+minute(r.return)),
                         elem('span',Object.values(r.team).join(' + ')),elem('span',t('returnDrive')+' '+r.back+' min'));
+                    box.append(elem('div',[t('load')+' '+hours(r.personMinutes),t('wait')+' '+r.wait+' min',
+                        t('pause')+' '+r.pause+' min',t('unused')+' '+r.unused].join(' · ')));
                     if(manual) heading.append(elem('strong','Δ '+t('return')+' '+(r.return-manual.baseline)+' min'));
                     if(r.overtime) box.append(elem('strong',t('overtime')+' +'+r.overtime+' min','warning'));
                     box.append(elem('div',[t('travel'),t('due'),t('weather')].map((k,n)=>t(k)+' '+(r.parts[n]===null?t('unknown'):r.parts[n].toFixed(1)+'/100')).join(' · '),'opacitymedium'));
                 }
                 if(order.length) {
-                    const row=table(box,[t('order'),t('visit'),t('travel'),t('arrival'),t('slot'),t('minutes'),t('staffMin'),t('dateDue'),t('weather'),t('fixed')]);
+                    const row=table(box,[t('order'),t('visit'),t('travel'),t('arrival'),t('windowTitle'),t('minutes'),t('staffMin'),t('dateDue'),t('weather'),t('fixed')]);
                     const editOrder=next=>{manual={order:next,baseline:manual?.baseline??r.return};schedule(0);};
                     order.forEach((id,pos)=>{
                         const j=jobs[id],s=r.stops?.[pos],job=day.jobs.find(x=>x.id===id);
@@ -302,11 +308,11 @@
                     const list=details(box,t('excluded')+' ('+Object.keys(r.excluded).length+')',i===0);
                     for (const [id,reason] of Object.entries(r.excluded)) {
                         const j=jobs[id],slot=result.reports[id];
-                        const line=group(list,elem('strong',j.name),elem('span',reason.split(',').map(t).join(' / ')));
+                        const line=group(list,elem('strong',j.name),elem('span',reason.split(',').map(k=>t(k==='weather'?'blocked':k)).join(' / ')));
                         if(slot) {
                             line.append(elem('span',t('suggest')+' '+slot.date+' '+minute(slot.at)+' → '+minute(slot.return)+' · '+Object.values(slot.team).join(', ')),
                                 button(t('accept'),()=>{
-                                    const future=day.alternatives.find(a=>a.id===id&&a.date===slot.date&&a.verified);
+                                    const future=day.alternatives.find(a=>a.id===id&&a.date===slot.date&&a.verified&&a.a<=minute(slot.at)&&a.b>=minute(slot.at+j.duration));
                                     if(!future || !window.confirm(t('replace'))) return;
                                     day.date=slot.date;
                                     day.jobs=day.jobs.filter(job=>job.id===id);

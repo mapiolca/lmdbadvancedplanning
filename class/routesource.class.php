@@ -62,7 +62,9 @@ final class LmdbRouteReportsV1
 				$job['windows'] = $slots['windows'][$id];
 				$job['services'] = $job['services'] ?? [];
 				foreach ($job['services'] as $index=>$service) {
-					if (($service['weather'] ?? '') !== 'indoor') $job['services'][$index]['weather'] = $slots['weather'][$id][$index] ?? 'unknown';
+					if (($service['weather'] ?? '') === 'indoor') continue;
+					$condition = $slots['weather'][$id][$index] ?? 'unknown';
+					$job['services'][$index]['weather'] = $condition === 'indoor' ? 'unknown' : $condition;
 				}
 				$next['jobs'] = [$job];
 				$r = (new LmdbDailyRoute($next,$day['entity']))->simulate([$id]);
