@@ -83,6 +83,7 @@ try {
 	$contacts="SELECT c.element_id,c.fk_socpeople FROM ".$prefix."element_contact c JOIN ".$prefix."c_type_contact k ON k.rowid=c.fk_c_type_contact JOIN ".$prefix."projet_task t ON t.rowid=c.element_id WHERE t.entity=1 AND k.element='project_task' AND k.source='internal' AND k.code='TASKCONTRIBUTOR' AND c.statut=4 AND t.rowid IN (".$in.")";
 	$existing=$rows($accounts);
 	if (!$existing) {
+		$stage='check-'.count($rows($entries)).'-'.getDolGlobalInt('PROJECT_TIMESHEET_PREVENT_AFTER_MONTHS').'-'.(int)(getDolGlobalString('MAIN_DEFAULT_WAREHOUSE_USER') && getDolGlobalString('STOCK_USERSTOCK_AUTOCREATE'));
 		if ($rows($entries) || getDolGlobalInt('PROJECT_TIMESHEET_PREVENT_AFTER_MONTHS') || (getDolGlobalString('MAIN_DEFAULT_WAREHOUSE_USER') && getDolGlobalString('STOCK_USERSTOCK_AUTOCREATE'))) throw new RuntimeException();
 		foreach ($records as $r) if ((float)$r->duration_effective!==0.0) throw new RuntimeException();
 		$ready=true;
