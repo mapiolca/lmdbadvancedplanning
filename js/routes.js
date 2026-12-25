@@ -203,7 +203,8 @@
             });
             later.append(button(t('addSlot'),()=>{if(day.jobs.length){day.alternatives.push({id:day.jobs[0].id,a:day.start,b:day.end,weather:'unknown',verified:false});drawEditor('reports');}}));
             if ($?.fn.select2) {
-                $(editor).find('select').each(function () {
+                $(editor).find('select').each(function (index) {
+                    this.id='lmdb-route-select-'+index;
                     $(this).select2({width:'11em',minimumResultsForSearch:8});
                 });
             }

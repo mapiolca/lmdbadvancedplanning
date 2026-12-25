@@ -20,6 +20,7 @@ $user = new class {
         return !in_array($test,['denied-get','denied-post']) && $keys===['projet','lire'];
     }
 };
+if ($test==='anonymous') $user->id=0;
 if ($test==='external') $user->socid=4;
 $db = new class { public function close() {} };
 $langs = new class { public function load($key) {} };
@@ -37,7 +38,10 @@ function GETPOST($key,$filter,$method) {
     global $test;
     if ($method!==2) throw new Exception('Expected POST only');
     if ($key==='token') return ['missing'=>'','invalid'=>'expired','array'=>[]][$test] ?? 'fixture';
+    if ($test==='oversize') return str_repeat(' ',131073);
+    if ($test==='array-input') return [];
     $d=(new LmdbRouteDemoV1(2,'2026-12-28','Europe/Paris'))->day();
+    if ($test==='bad-order') $d['order']=['key'=>'C'];
     if ($test==='other') $d['entity']=1;
     if ($test==='job') $d['jobs'][0]['entity']=1;
     if ($test==='staff') $d['staff'][0]['user']=13;
@@ -48,6 +52,7 @@ function GETPOST($key,$filter,$method) {
 return 1;
 """
 tests = {
+    'anonymous':'refused','oversize':'size','array-input':'size','bad-order':'order',
     'denied-get':'refused','denied-post':'refused','external':'refused','inactive':'refused',
     'missing':'refused','invalid':'refused','array':'refused','other':'entity','job':'identity',
     'staff':'staff','future':'staff','bad-date':'date','ok':'ok'
@@ -72,4 +77,4 @@ with tempfile.TemporaryDirectory(dir=root / 'test') as work:
                         assert len(response['result']['routes'])==3,case
                     else:
                         assert response.get('error')==expected and 'result' not in response,case
-        print(folder,'16 checks OK')
+        print(folder,len(tests)+3,'checks OK')
