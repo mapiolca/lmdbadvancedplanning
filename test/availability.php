@@ -42,3 +42,8 @@ foreach ([[['user'=>9]],[['user'=>8],['user'=>8]]] as $bad) {
 $staff=$adapter->apply([['user'=>8,'free'=>[['08:00','17:00']]]],'2026-12-21',$people);
 if ($staff[0]['busy']!==[['09:00','10:01']] || $staff[0]['free']!==[] || $db->queries!==3) throw new RuntimeException('busy');
 echo "Calendar adapter OK\n";
+foreach (glob(__DIR__.'/../langs/*/*.lang') as $file) {
+	foreach (file($file) as $line) {
+		if (strpos($line,'LmdbRoute_')===0) sprintf(explode('=',$line,2)[1],'','','','','');
+	}
+}
