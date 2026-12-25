@@ -29,21 +29,25 @@ llxHeader('', 'Planning des chantiers', '', '', 0, 0,
         <h1>Planning des chantiers</h1>
         <div class="lmdb-actions">
             <a href="<?php echo dol_escape_htmltag($list); ?>">Liste des tâches</a>
-            <button type="button" class="button" id="lmdb-fullscreen" aria-controls="lmdb-planning"
-                data-exit="<?php echo dol_escape_htmltag($langs->transnoentities('LmdbPlanningExitFullscreen')); ?>"><?php echo $langs->trans('LmdbPlanningFullscreen'); ?></button>
+            <button type="button" class="button lmdb-icon" id="lmdb-fullscreen" aria-controls="lmdb-planning"
+                aria-label="<?php echo $langs->trans('LmdbPlanningFullscreen'); ?>" title="<?php echo $langs->trans('LmdbPlanningFullscreen'); ?>"
+                data-exit="<?php echo $langs->trans('LmdbPlanningExitFullscreen'); ?>"><span class="fas fa-expand" aria-hidden="true"></span></button>
         </div>
     </header>
     <div class="lmdb-toolbar">
         <div class="lmdb-period" aria-label="Période affichée">
-            <button type="button" class="button" data-shift="-28" aria-label="Période précédente">‹</button>
+            <button type="button" class="button lmdb-icon" data-shift="-28"
+                aria-label="<?php echo $langs->trans('PreviousPeriod'); ?>" title="<?php echo $langs->trans('PreviousPeriod'); ?>"><span class="fas fa-chevron-left" aria-hidden="true"></span></button>
             <label for="lmdb-from">À partir du</label>
             <input id="lmdb-from" type="date">
-            <button type="button" class="button" data-shift="28" aria-label="Période suivante">›</button>
-            <button type="button" class="button" id="lmdb-today">Aujourd’hui</button>
+            <button type="button" class="button lmdb-icon" data-shift="28"
+                aria-label="<?php echo $langs->trans('LmdbNextPeriod'); ?>" title="<?php echo $langs->trans('LmdbNextPeriod'); ?>"><span class="fas fa-chevron-right" aria-hidden="true"></span></button>
+            <button type="button" class="button" id="lmdb-today"><?php echo $langs->trans('Today'); ?></button>
         </div>
         <div class="lmdb-actions">
-            <button type="button" class="button" id="lmdb-discard" disabled>Annuler les modifications</button>
-            <button type="button" class="button button-save" id="lmdb-save" disabled>Enregistrer</button>
+            <button type="button" class="button" id="lmdb-discard" disabled title="<?php echo $langs->trans('LmdbDiscardChanges'); ?>"><?php echo $langs->trans('Cancel'); ?></button>
+            <button type="button" class="button button-save lmdb-icon" id="lmdb-save" disabled
+                aria-label="<?php echo $langs->trans('Save'); ?>" title="<?php echo $langs->trans('Save'); ?>"><span class="fas fa-save" aria-hidden="true"></span></button>
         </div>
     </div>
     <div class="lmdb-presence">

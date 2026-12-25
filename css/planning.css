@@ -24,7 +24,27 @@
 .lmdb-header h1 { margin: .1rem 0 .45rem; font-size: 1.25rem; }
 .lmdb-header a, .lmdb-grid a { color: var(--lmdb-accent); }
 .lmdb-toolbar { margin-bottom: .25rem; }
-.lmdb-toolbar .button, .lmdb-conflict .button { margin: 0; padding-block: .2rem; }
+#lmdb-planning button.button {
+    margin: 0;
+    min-width: 0;
+    min-height: 28px;
+    padding: .2rem .5rem;
+    font-size: .8rem;
+    text-transform: none;
+}
+#lmdb-planning button.lmdb-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    font-size: .95rem;
+}
+@media (pointer: coarse) {
+    #lmdb-planning button.button { min-height: 38px; }
+    #lmdb-planning button.lmdb-icon { width: 38px; }
+}
 .lmdb-toolbar button:disabled, .lmdb-conflict button:disabled { opacity: .5; cursor: default; }
 .lmdb-presence { min-height: 1.5rem; font-size: .85rem; }
 #lmdb-status { padding-bottom: .25rem; font-size: .85rem; }
@@ -163,7 +183,6 @@
     }
 }
 
-.lmdb-header .button { margin: 0; padding-block: .2rem; }
 html.lmdb-lock-scroll, html.lmdb-lock-scroll body { overflow: hidden; }
 .lmdb-planning.lmdb-expanded { position: fixed; inset: 0; z-index: 100000; }
 #lmdb-planning:is(:fullscreen, .lmdb-expanded) {

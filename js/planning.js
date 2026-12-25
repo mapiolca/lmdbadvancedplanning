@@ -501,10 +501,14 @@
             if (!busy) selectPeriod(weekStart(board.dataset.today));
         });
         const fullscreen = board.querySelector('#lmdb-fullscreen');
-        const enterLabel = fullscreen?.textContent;
+        const enterLabel = fullscreen?.title;
         function updateFullscreen() {
             const expanded = document.fullscreenElement === board || board.classList.contains('lmdb-expanded');
-            fullscreen.textContent = expanded ? fullscreen.dataset.exit : enterLabel;
+            fullscreen.title = expanded ? fullscreen.dataset.exit : enterLabel;
+            fullscreen.setAttribute('aria-label', fullscreen.title);
+            const icon = fullscreen.querySelector('.fas');
+            icon.classList.toggle('fa-expand', !expanded);
+            icon.classList.toggle('fa-compress', expanded);
             requestAnimationFrame(fitGrid);
         }
 

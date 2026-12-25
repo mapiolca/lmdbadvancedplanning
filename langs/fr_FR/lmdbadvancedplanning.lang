@@ -4,3 +4,5 @@ LmdbPlanning=Planning des chantiers
 LmdbRequiredStaff=Effectif requis
 LmdbPlanningFullscreen=Plein écran
 LmdbPlanningExitFullscreen=Quitter le plein écran
+LmdbNextPeriod=Période suivante
+LmdbDiscardChanges=Annuler les modifications
