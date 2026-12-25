@@ -154,4 +154,3 @@ LmdbRoute_single=proposition
 LmdbRoute_dueStatus=À échéance
 LmdbRoute_unknownWeather=Indéterminée
 LmdbRoute_firstRank=Première du classement
-LmdbTimeSeed=Créer 10 profils désactivés et les pointages fictifs dans TEST 1
