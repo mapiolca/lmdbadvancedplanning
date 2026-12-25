@@ -522,7 +522,9 @@
         });
         if (fullscreen) document.addEventListener('fullscreenchange', updateFullscreen);
         document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && board.classList.contains('lmdb-expanded')) toggleWindowMode();
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            if (board.classList.contains('lmdb-expanded')) toggleWindowMode();
+            else if (document.fullscreenElement === board) void document.exitFullscreen();
         });
         window.addEventListener('beforeunload', event => {
             if (drafts.size || invalid.size) event.preventDefault();

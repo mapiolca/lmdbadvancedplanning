@@ -21,7 +21,8 @@ $taskUrl = DOL_URL_ROOT.'/projet/tasks/task.php?id=';
 $projectUrl = DOL_URL_ROOT.'/projet/card.php?id=';
 $langs->load('lmdbadvancedplanning@lmdbadvancedplanning');
 llxHeader('', 'Planning des chantiers', '', '', 0, 0,
-    array('/lmdbadvancedplanning/js/planning.js'), array('/lmdbadvancedplanning/css/planning.css'));
+    array('/lmdbadvancedplanning/js/planning.js?v='.filemtime(__DIR__.'/js/planning.js')),
+    array('/lmdbadvancedplanning/css/planning.css?v='.filemtime(__DIR__.'/css/planning.css')));
 ?>
 <section class="lmdb-planning" id="lmdb-planning"
     data-api="<?php echo dol_escape_htmltag($api); ?>"
