@@ -129,7 +129,7 @@ if ($id) {
 	$config['revision'] = (int) $draft->revision;
 	$config['write'] = $user->hasRight('projet','creer') || $user->hasRight('projet','all','creer');
 	$values = $config['draft'];
-	$fields = ['depot'=>'depot','date'=>'date','start'=>'start','end'=>'end','tolerance'=>'limit','mode'=>'mode'];
+	$fields = ['depot'=>'depot','start'=>'departureDate','end'=>'endDate','tolerance'=>'limit','mode'=>'mode'];
 	$choices = ['depot'=>$depots,'tolerance'=>[0=>$langs->trans('LmdbRoute_strict')]];
 	foreach (range(15,240,15) as $minutes) $choices['tolerance'][$minutes] = '+'.$minutes.' min';
 	foreach ($modes as $name) $choices['mode'][$name] = $langs->trans('LmdbRoute_'.$name);
@@ -144,11 +144,14 @@ if ($id) {
 		}
 		try {
 			$next = $values;
-			if ($key === 'date') {
-				$when = GETPOSTDATE('rd');
-				if (!$when || !checkdate(GETPOSTINT('rdmonth',2),GETPOSTINT('rdday',2),GETPOSTINT('rdyear',2))) throw new InvalidArgumentException('date');
-				$next['date'] = dol_print_date($when,'%Y-%m-%d');
-			} elseif ($key === 'start' || $key === 'end') {
+			if ($key === 'start' || $key === 'end') {
+				$month = GETPOSTINT('rdmonth',2);
+				$dayNumber = GETPOSTINT('rdday',2);
+				$year = GETPOSTINT('rdyear',2);
+				if (!checkdate($month,$dayNumber,$year)) throw new InvalidArgumentException('date');
+				$date = dol_print_date(dol_mktime(12,0,0,$month,$dayNumber,$year,0),'%Y-%m-%d','tzserver');
+				if ($key === 'end' && $date !== $values['date']) throw new InvalidArgumentException('sameDay');
+				$next['date'] = $date;
 				$hour = GETPOST('rdhour','alphanohtml',2);
 				$min = GETPOST('rdmin','alphanohtml',2);
 				if (!is_string($hour) || !is_string($min) || !preg_match('/^[0-9]{1,2}$/D',$hour) || !preg_match('/^[0-9]{1,2}$/D',$min)) throw new InvalidArgumentException('hours');
@@ -186,7 +189,7 @@ if ($id) {
 			header('Location: '.$returnUrl);
 			exit;
 		} catch (Throwable $e) {
-			$reason = in_array($e->getMessage(),['conflict','weights','hours','date'],true) ? $e->getMessage() : 'invalid';
+			$reason = in_array($e->getMessage(),['conflict','weights','hours','date','sameDay'],true) ? $e->getMessage() : 'invalid';
 			setEventMessages($langs->trans('LmdbRoute_invalid'),$reason === 'invalid' ? null : [$langs->trans('LmdbRoute_'.$reason)],'errors');
 			$edit = 'editroute'.$key;
 		}
@@ -201,8 +204,11 @@ if ($id) {
 	$object = $draft;
 	$hookmanager->initHooks(array('lmdbplanningroutecard','globalcard'));
 	lmdbRouteBanner($draft,'card');
-	print '<div class="fichecenter"><table class="border tableforfield centpercent">';
+	print '<div class="fichecenter"><div class="fichehalfleft"><table class="border tableforfield centpercent">';
 	foreach ($fields as $key=>$label) {
+		if ($key === 'tolerance') {
+			print '</table></div><div class="fichehalfright"><table class="border tableforfield centpercent">';
+		}
 		$name = 'route'.$key;
 		$selected = $key === 'depot' ? $selectedDepot : $values[$key];
 		print '<tr><td class="titlefield">'.$form->editfieldkey('LmdbRoute_'.$label,$name,$selected,$draft,$config['write'],'select;').'</td><td class="valuefield">';
@@ -211,10 +217,8 @@ if ($id) {
 			foreach (['action'=>'setroutefield','field'=>$key,'id'=>$id,'token'=>newToken(),'revision'=>$draft->revision] as $param=>$val) {
 				print '<input type="hidden" name="'.$param.'" value="'.dol_escape_htmltag((string) $val).'">';
 			}
-			if ($key === 'date') {
-				print $form->selectDate($draft->route_date,'rd',0,0,0,'routefield');
-			} elseif ($key === 'start' || $key === 'end') {
-				print $form->selectDate(dol_stringtotime($values['date'].' '.$selected,0),'rd',1,1,0,'routefield',0);
+			if ($key === 'start' || $key === 'end') {
+				print $form->selectDate(dol_stringtotime($values['date'].' '.$selected,0),'rd',1,1,0,'routefield',1,0,0,'','','','',1,'','','tzserver');
 			} else {
 				print Form::selectarray($name,$choices[$key],$selected,0,0,0,'',0,0,0,'',$key === 'depot' ? 'minwidth200 maxwidthonsmartphone' : 'minwidth100');
 				if ($key === 'mode') {
@@ -225,8 +229,8 @@ if ($id) {
 			}
 			print ' <input type="submit" class="smallpaddingimp nomarginbottom button" name="modify" value="'.$langs->trans('Modify').'">';
 			print ' <input type="submit" class="smallpaddingimp nomarginbottom button button-cancel" formnovalidate name="cancel" value="'.$langs->trans('Cancel').'"></form>';
-		} elseif ($key === 'date') {
-			print dol_print_date($draft->route_date,'day');
+		} elseif ($key === 'start' || $key === 'end') {
+			print dol_print_date(dol_stringtotime($values['date'].' '.$selected,0),'dayhour','tzserver');
 		} else {
 			print dol_escape_htmltag((string) ($choices[$key][$selected] ?? $selected));
 			if ($key === 'mode' && $selected === 'custom') {
@@ -235,7 +239,7 @@ if ($id) {
 		}
 		print '</td></tr>';
 	}
-	print '</table></div>';
+	print '</table></div></div><div class="clearboth"></div>';
 	print dol_get_fiche_end();
 } else {
 	$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/list.php',1).'">'.$langs->trans('LmdbRouteList').'</a> · ';
