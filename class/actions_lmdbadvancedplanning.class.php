@@ -116,7 +116,8 @@ class ActionsLmdbAdvancedPlanning extends CommonHookActions
 		} catch (RuntimeException $e) {
 			$html .= $langs->trans('LmdbSiteError');
 		}
-		$this->resprints = $html.'</div>';
+		// Project cards do not print resPrint for addMoreActionsButtons.
+		print $html.'</div>';
 		return 0;
 	}
 }
