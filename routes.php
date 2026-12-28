@@ -201,7 +201,7 @@ if ($id) {
 	$object = $draft;
 	$hookmanager->initHooks(array('lmdbplanningroutecard','globalcard'));
 	lmdbRouteBanner($draft,'card');
-	print '<table class="border centpercent">';
+	print '<div class="fichecenter"><table class="border tableforfield centpercent">';
 	foreach ($fields as $key=>$label) {
 		$name = 'route'.$key;
 		$selected = $key === 'depot' ? $selectedDepot : $values[$key];
@@ -235,7 +235,7 @@ if ($id) {
 		}
 		print '</td></tr>';
 	}
-	print '</table>';
+	print '</table></div>';
 	print dol_get_fiche_end();
 } else {
 	$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/list.php',1).'">'.$langs->trans('LmdbRouteList').'</a> · ';
