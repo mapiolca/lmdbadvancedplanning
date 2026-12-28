@@ -29,11 +29,10 @@ function lmdbRouteBanner(LmdbPlanningRoute $object, string $tab): void
 
 function lmdbRouteDocuments(LmdbPlanningRoute $route, bool $write, string $origin = 'card'): void
 {
-	global $db,$langs;
+	global $db;
 	require_once __DIR__.'/../core/modules/lmdbadvancedplanning/modules_lmdbplanningroute.php';
 	$generate = $write && isset(ModelePDFLmdbPlanningRoute::liste_modeles($db)['tournee']);
 	$url = dol_buildpath('/lmdbadvancedplanning/route_document.php',1).'?id='.(int) $route->id.'&origin='.$origin;
-	if ($generate) print '<div class="opacitymedium">'.$langs->trans('LmdbRoutePDF').'</div>';
 	// The native attachments template already lists files and handles uploads on its tab.
 	if ($origin === 'document' && !$generate) return;
 	$directory = $origin === 'card' ? $route->documentDirectory() : '';
