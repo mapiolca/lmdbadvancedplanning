@@ -100,13 +100,17 @@ final class LmdbSiteWeather
 		return $forecasts;
 	}
 
-	/** Daylight work period, in local civil time. No inference of sunshine from missing rain. */
-	public static function days(array $forecast, DateTimeZone $zone): array
+	/** Local workday or exact visit interval [start, end), including partial hours. No inference of sunshine from missing rain. */
+	public static function days(array $forecast, DateTimeZone $zone, ?int $start = null, ?int $end = null): array
 	{
 		$days = [];
 		foreach ($forecast['hours'] as $hour) {
 			$local = (new DateTimeImmutable('@'.$hour['time']))->setTimezone($zone);
-			if ((int) $local->format('G') < 8 || (int) $local->format('G') >= 18) continue;
+			if ($start !== null && $end !== null) {
+				if ($hour['time'] + 3600 <= $start || $hour['time'] >= $end) continue;
+			} elseif ((int) $local->format('G') < 8 || (int) $local->format('G') >= 18) {
+				continue;
+			}
 			$date = $local->format('Y-m-d');
 			$code = $hour['weatherCode'] ?? null;
 			$kind = match (true) {

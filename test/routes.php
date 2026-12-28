@@ -138,4 +138,11 @@ try {
 	verifyRoute($e->getMessage()==='coordinates','longitude range');
 }
 verifyRoute($days['2026-12-21']['slots'] === [['08:00',0,0,null,null],['09:00',null,2,null,null]],'hourly tooltip local time and missing data');
+
+$zone = new DateTimeZone('Europe/Paris');
+$visit = LmdbSiteWeather::days($f['A'],$zone,$t+600,$t+3600);
+verifyRoute($visit['2026-12-21']['slots'] === [['08:00',0,0,null,null]],'visit tooltip excludes next hour at exact end');
+$visit = LmdbSiteWeather::days($f['A'],$zone,$t+3600,$t+3660);
+verifyRoute($visit['2026-12-21']['kind']===6 && !isset($visit['2026-12-21']['temperatureC']),'rain, unknown temperature, previous hour excluded');
+verifyRoute(LmdbSiteWeather::days($f['A'],$zone,$t+7200,$t+7300)===[],'no forecast outside visit');
 echo "$count tests OK\n";

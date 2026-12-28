@@ -47,7 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$fieldPost && !$watchPost) {
 		$order = $input['order'] ?? null;
 		if ($order !== null && (!is_array($order) || array_values($order)!==$order)) throw new InvalidArgumentException('order');
 		$siteWeather = new LmdbSiteWeather($db,$user,$entity);
-		$result = (new LmdbDailyRoute($day,$entity,6000,$siteWeather->prepare($day)))->solve($order);
+		$forecasts = $siteWeather->prepare($day);
+		$result = (new LmdbDailyRoute($day,$entity,6000,$forecasts))->solve($order);
 		$future = $input['future'] ?? [];
 		if (!is_array($future) || count($future)>6) throw new InvalidArgumentException('date');
 		foreach ($future as $date=>$slot) {
@@ -61,7 +62,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$fieldPost && !$watchPost) {
 			$excluded += $route['excluded'];
 		}
 		$result['reports'] = LmdbRouteReportsV1::suggest($day,$future,array_keys($excluded),$siteWeather);
+		$timezone = new DateTimeZone($day['timezone']);
+		$midnight = new DateTimeImmutable($day['date'],$timezone);
 		foreach ($result['routes'] as &$route) {
+			foreach ($route['stops'] as $index=>$stop) {
+				if (!isset($forecasts[$stop['id']])) continue;
+				$start = $midnight->setTime(intdiv($stop['begin'],60),$stop['begin']%60)->getTimestamp();
+				$end = $start + 60*($stop['time']-$stop['begin']);
+				$summary = LmdbSiteWeather::days($forecasts[$stop['id']],$timezone,$start,$end);
+				$route['stops'][$index]['forecast'] = $summary[$day['date']] ?? null;
+			}
 			$route['price'] = $route['amount'] === null ? null : price(price2num($route['amount'],'MT'),0,$langs,1,-1,-1,$conf->currency);
 		}
 		unset($route);

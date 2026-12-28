@@ -88,10 +88,64 @@
                         text.push(t(k)+' '+value+(limit!=null && v>limit?' > '+limit.toLocaleString(locale):'')+(k==='rain'?' mm/h':' km/h'));
                     }
                     if (info.missing) text.push(t(info.reason));
-                    if (info.source) text.push(info.source+' · CC BY 4.0');
                 }
                 return text.join(' · ');
             }).join(' / ')||t('unknown');
+        }
+        // The simulation Ajax response already contains the hours covered by each visit.
+        const kinds=['','temperature','sunny','partly','cloud','fog','rain','snow','storm'];
+        const icons=['','thermometer-half','sun','cloud-sun','cloud','smog','cloud-rain','snowflake','bolt'];
+        function weatherTip(anchor,stops,jobs,detail=false) {
+            const tip=elem('div'),labels=[];
+            for (const stop of stops) {
+                const f=stop.forecast;
+                const period=stop.begin==null?'':minute(stop.begin)+' – '+minute(stop.time)+' · ';
+                const title=period+jobs[stop.id].name;
+                const temps=f?.temperatureC;
+                const temp=temps?.length?' · '+Math.max(...temps).toLocaleString(locale)+' °C':'';
+                const description=(f?t(kinds[f.kind])+temp+' · ':'')+weatherText(stop.weather);
+                tip.append(elem('strong',title),elem('div',description));
+                labels.push(title,description);
+                if (!detail || !f) continue;
+                const grid=elem('table',null,'nobordernopadding centpercent small');
+                const head=elem('tr',null,'liste_titre');
+                for (const h of ['', '°C', t('rain')+' (mm)',t('wind')+' (km/h)',t('gust')+' (km/h)']) head.append(elem('th',h,'right'));
+                grid.append(head);
+                for (const [hour,...values] of f.slots) {
+                    const tr=elem('tr',null,'oddeven');
+                    tr.append(elem('td',hour));
+                    for (const v of values) tr.append(elem('td',v==null?'—':v.toLocaleString(locale),'right'));
+                    grid.append(tr);
+                }
+                tip.append(grid);
+            }
+            anchor.tabIndex=0;
+            anchor.classList.add('cursorhelp');
+            anchor.title=labels.join(' · ') || t('unknownWeather');
+            anchor.setAttribute('aria-label',anchor.title);
+            if (typeof initTooltips==='function' && stops.length) {
+                anchor.classList.add('classfortooltip');
+                anchor.title=tip.innerHTML;
+                initTooltips(anchor);
+            } else if (window.jQuery?.fn.tooltip && stops.length) {
+                window.jQuery(anchor).tooltip({tooltipClass:'mytooltip',content:()=>tip.innerHTML});
+            }
+            return anchor;
+        }
+        function visitWeather(stop,jobs) {
+            const f=stop.forecast,temps=f?.temperatureC;
+            const states=stop.weather.map(entry=>entry[1]);
+            const risk=states.includes('risk')||states.includes('blocked');
+            const fallback=risk?'exclamation-triangle':states.includes('unknown')?'question-circle':states.includes('safe')?'check-circle':'home';
+            const anchor=elem('span',null,'nowrap'+(risk?' warning':''));
+            const icon=elem('span',null,'fas fa-'+(icons[f?.kind]||fallback));
+            icon.setAttribute('aria-hidden','true');
+            anchor.append(icon,temps?.length?' '+Math.round(Math.max(...temps))+'°':' —');
+            return weatherTip(anchor,[stop],jobs,true);
+        }
+        function clearResults() {
+            if (window.jQuery) window.jQuery(results).empty();
+            else results.replaceChildren();
         }
         const weather = ['unknown', 'indoor', 'safe', 'risk', 'blocked'];
         let dirty=false;
@@ -355,7 +409,7 @@
                 if(current===revision){
                     status.classList.add('error');
                     status.textContent=(dirty?t('notSaved')+' · ':'')+(e.message.startsWith(t('invalid')) ? e.message : t('connection'));
-                    results.replaceChildren();
+                    clearResults();
                 }
             } finally {
                 pending=false;
@@ -365,7 +419,7 @@
         function render(result,loaded) {
             const routes=result.routes, jobs=result.jobs;
             const focus = results.contains(document.activeElement) ? document.activeElement.dataset.control : null;
-            results.replaceChildren();
+            clearResults();
             status.textContent=[routes.length+' '+t(routes.length===1?'single':'found'),t('matrix')+' · '+(demo?t('demo'):t('manual'))+' '+loaded,
                 t('attempts')+' '+result.attempts,result.limited?t('limited'):'',!manual&&routes.length<3?t('few'):''].filter(Boolean).join(' · ');
             if (manual) {
@@ -380,7 +434,8 @@
                     const weatherLabel=elem('span');
                     if(risk) weatherLabel.append(elem('span',t('risk'),'badge badge-status1'));
                     if(r.unknown) weatherLabel.append(elem('span',t('unknownWeather'),'badge badge-status0'));
-                    if(!risk&&!r.unknown) weatherLabel.textContent=t('safe');
+                    if(!risk&&!r.unknown) weatherLabel.append(elem('span',t('safe'),'badge badge-status4'));
+                    weatherTip(weatherLabel,r.stops,jobs,r.stops.length===1);
                     const line=compare(button('N° '+(i+1)+(i===0&&!manual?' ★':''),()=>document.getElementById('lr-'+i).scrollIntoView({block:'center'})),
                         r.order.length,count,minute(r.return)+(r.overtime?' (+'+r.overtime+' min)':''),
                         hours(r.total),r.travel+' min',hours(r.site),
@@ -449,7 +504,7 @@
                         lock.disabled=!s&&j.lock===null;
                         const line=row(actions,name,s?s.drive+' min':'—',s?minute(s.arrive):'—',s?minute(s.begin)+' – '+minute(s.time):'—',
                             time,j.required,j.due?(dateLabel(j.due)+(j.late>0?' · +'+j.late+' '+t('days'):'')):'—',
-                            weatherText(s?.weather||j.weather),lock);
+                            visitWeather(s||{id,weather:r.excludedWeather?.[id]||j.weather},jobs),lock);
                         line.dataset.visit=id;
                         line.cells[0].className='linecolmove tdlineupdown center';
                         if (j.lock===null && order.length>1 && window.jQuery?.fn.sortable) {
