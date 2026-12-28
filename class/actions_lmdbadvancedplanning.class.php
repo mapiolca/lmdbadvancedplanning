@@ -2,8 +2,19 @@
 
 require_once DOL_DOCUMENT_ROOT.'/core/class/commonhookactions.class.php';
 
+require_once __DIR__.'/projectworkflowconfig.class.php';
+require_once __DIR__.'/projectworkflows.trait.php';
+
 class ActionsLmdbAdvancedPlanning extends CommonHookActions
 {
+	use LmdbProjectWorkflows;
+	private $db;
+
+	public function __construct($db)
+	{
+		$this->db = $db;
+	}
+
     public function addHtmlHeader($parameters, &$object, &$action, $hookmanager): int
     {
         global $user;
@@ -29,4 +40,83 @@ class ActionsLmdbAdvancedPlanning extends CommonHookActions
         $this->resprints = '<meta http-equiv="refresh" content="0;url='.dol_escape_htmltag($target).'">'."\n";
         return 0;
     }
+
+	/** @param array<string,string> $parameters */
+	public function doActions($parameters, &$object, &$action, $hookmanager): int
+	{
+		global $user, $langs, $conf;
+		if (($parameters['currentcontext'] ?? '') === 'propalcard') {
+			return $this->proposalAction($parameters, $object, $action, $hookmanager);
+		}
+		if ($action !== 'lmdbsite' || ($parameters['currentcontext'] ?? '') !== 'projectcard') return 0;
+		$token = GETPOST('token', 'alpha', 2);
+		if (!$object instanceof Project || $object->id <= 0 || !isModEnabled('lmdbadvancedplanning')
+			|| !isModEnabled('societe') || $user->socid || $_SERVER['REQUEST_METHOD'] !== 'POST'
+			|| !is_string($token) || $token === '' || !hash_equals((string) currentToken(), $token)
+			|| !$user->hasRight('societe', 'contact', 'lire') || !$user->hasRight('societe', 'lire')
+			|| (!$user->hasRight('projet', 'creer') && !$user->hasRight('projet', 'all', 'creer'))
+			|| (!$user->hasRight('projet', 'lire') && !$user->hasRight('projet', 'all', 'lire'))
+			|| $object->restrictedProjectArea($user, 'read') <= 0 || $object->restrictedProjectArea($user, 'write') <= 0) {
+			accessforbidden();
+		}
+		require_once __DIR__.'/projectsite.class.php';
+		$langs->load('lmdbadvancedplanning@lmdbadvancedplanning');
+		$choice = GETPOST('lmdbcontact', 'alphanohtml', 2);
+		$link = GETPOST('lmdblink', 'alphanohtml', 2);
+		try {
+			if (!is_string($choice) || !preg_match('/^(-1|[1-9][0-9]*)$/D', $choice)
+				|| !is_string($link) || !ctype_digit($link)) throw new RuntimeException('LmdbSiteError');
+			LmdbProjectSite::save($object, $user, (int) $conf->entity, (int) $link, max(0, (int) $choice));
+			setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
+		} catch (RuntimeException $e) {
+			setEventMessages($langs->trans('LmdbSiteError'), null, 'errors');
+		}
+		header('Location: '.DOL_URL_ROOT.'/projet/card.php?id='.(int) $object->id);
+		exit;
+	}
+
+	/** @param array<string,string> $parameters */
+	public function addMoreActionsButtons($parameters, &$object, &$action, $hookmanager): int
+	{
+		global $user, $langs, $conf, $db;
+		$this->resprints = '';
+		if (($parameters['currentcontext'] ?? '') !== 'projectcard' || !$object instanceof Project
+			|| $object->id <= 0 || (int) $object->entity !== (int) $conf->entity || $user->socid
+			|| !isModEnabled('lmdbadvancedplanning') || !isModEnabled('societe')
+			|| in_array($action, array('edit', 'presend', 'create', 'update'), true)
+			|| !$user->hasRight('societe', 'contact', 'lire') || !$user->hasRight('societe', 'lire')
+			|| (!$user->hasRight('projet', 'lire') && !$user->hasRight('projet', 'all', 'lire'))
+			|| $object->restrictedProjectArea($user, 'read') <= 0) return 0;
+		require_once __DIR__.'/projectsite.class.php';
+		$langs->load('lmdbadvancedplanning@lmdbadvancedplanning');
+		$html = '<div class="left fichecenter"><strong>'.$langs->trans('LmdbProjectAddress').'</strong> ';
+		try {
+			$site = LmdbProjectSite::read($object, $user, (int) $conf->entity);
+			$source = $site['source'];
+			if (!$site['id']) $html .= '<span class="opacitymedium">'.$langs->trans('LmdbProjectDefault').'</span> ';
+			if ($source) {
+				$html .= $source->getNomUrl(1).' '.dol_escape_htmltag($source->getFullAddress(1, ', '));
+			} else {
+				$html .= '—';
+			}
+			if (($user->hasRight('projet', 'creer') || $user->hasRight('projet', 'all', 'creer'))
+				&& $object->restrictedProjectArea($user, 'write') > 0) {
+				$form = new Form($db);
+				$select = $form->selectcontacts(0, $site['id'] ?: -1, 'lmdbcontact', 1, '', '', 0, 'minwidth300', 0, 1);
+				if (is_string($select)) {
+					$html .= '<details><summary class="cursorpointer">'.img_edit().' '.$langs->trans('Modify').'</summary>'
+						.'<form method="post" action="'.DOL_URL_ROOT.'/projet/card.php?id='.(int) $object->id.'">'
+						.'<input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="lmdbsite">'
+						.'<input type="hidden" name="lmdblink" value="'.$site['link'].'">'
+						.'<label for="lmdbcontact">'.$langs->trans('Contact').'</label> '.$select
+						.' <button class="button" type="submit">'.$langs->trans('Save').'</button>'
+						.' <span class="opacitymedium">'.$langs->trans('LmdbSiteReset').'</span></form></details>';
+				}
+			}
+		} catch (RuntimeException $e) {
+			$html .= $langs->trans('LmdbSiteError');
+		}
+		$this->resprints = $html.'</div>';
+		return 0;
+	}
 }

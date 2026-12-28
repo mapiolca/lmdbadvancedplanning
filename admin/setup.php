@@ -1,0 +1,60 @@
+<?php
+
+$res = @include __DIR__.'/../../../main.inc.php';
+if (!$res) $res = @include __DIR__.'/../../main.inc.php';
+if (!$res) exit;
+require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
+require_once DOL_DOCUMENT_ROOT.'/core/lib/ajax.lib.php';
+require_once __DIR__.'/../class/projectworkflowconfig.class.php';
+require_once __DIR__.'/../core/modules/modLmdbAdvancedPlanning.class.php';
+if (!$user->admin || $user->socid || !isModEnabled('lmdbadvancedplanning')) accessforbidden();
+$langs->loadLangs(array('admin', 'projects', 'lmdbadvancedplanning@lmdbadvancedplanning'));
+$url = dol_buildpath('/lmdbadvancedplanning/admin/setup.php', 1);
+$module = new modLmdbAdvancedPlanning($db);
+$values = LmdbProjectWorkflowConfig::values();
+if (GETPOST('action', 'aZ09') === 'setwindow') {
+	$token = GETPOST('token', 'alpha', 2);
+	if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_string($token) || $token === '' || !hash_equals((string) currentToken(), $token)) accessforbidden();
+	$days = GETPOST('days', 'alphanohtml', 2);
+	if (!is_string($days) || !preg_match('/^[1-9][0-9]{0,2}$/D', $days)
+		|| dolibarr_set_const($db, 'LMDBADVANCEDPLANNING_AUTOPROJECT_DELIVERY_WINDOW_WORKDAYS', $days, 'chaine', 0, '', (int) $conf->entity) <= 0) {
+		setEventMessages($langs->trans('Error'), null, 'errors');
+	} else {
+		setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
+	}
+	header('Location: '.$url);
+	exit;
+}
+$tab = GETPOST('tab', 'alpha');
+if (!in_array($tab, array('about', 'compatibility'), true)) $tab = 'settings';
+llxHeader('', $module->name);
+print load_fiche_titre($module->name, '<a href="'.DOL_URL_ROOT.'/admin/modules.php?search_keyword=lmdbadvancedplanning">'.$langs->trans('BackToModuleList').'</a>', 'project');
+$head = array(array($url, $langs->trans('Settings'), 'settings'), array($url.'?tab=compatibility', $langs->trans('Compatibility'), 'compatibility'), array($url.'?tab=about', $langs->trans('About'), 'about'));
+print dol_get_fiche_head($head, $tab, $module->name, -1, 'project');
+if ($tab === 'settings') {
+	print '<p>'.$langs->trans('LmdbInheritance').'</p><div class="div-table-responsive-no-min"><table class="noborder centpercent">';
+	print '<tr class="liste_titre"><th>'.$langs->trans('Projects').'</th><th class="right">'.$langs->trans('Value').'</th></tr>';
+	foreach ($values as $key => $value) {
+		$name = 'LMDBADVANCEDPLANNING_'.$key;
+		print '<tr class="oddeven"><td>'.$langs->trans($name).'</td><td class="right">';
+		if (isModEnabled('jpsun') && getDolGlobalInt('JPSUN_'.(strpos($key, 'AUTOPROJECT_') === 0 ? 'AUTOPROJECT_ON_PROPAL_SIGNED' : $key))) {
+			print 'JPSUN · '.((int) getDolGlobalInt('JPSUN_'.$key, LmdbProjectWorkflowConfig::OPTIONS[$key]));
+		} elseif ($key === 'AUTOPROJECT_DELIVERY_WINDOW_WORKDAYS') {
+			print '<form method="post" action="'.$url.'"><input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="setwindow">';
+			print '<input type="number" min="1" max="999" name="days" value="'.$value.'" class="width50" required> <button class="button">'.$langs->trans('Save').'</button></form>';
+		} else {
+			print ajax_constantonoff($name, array(), (int) $conf->entity, 0, 0, 1, 2, 0, 1);
+		}
+		print '</td></tr>';
+	}
+	print '</table></div>';
+} elseif ($tab === 'compatibility') {
+	print 'Dolibarr '.dol_escape_htmltag(DOL_VERSION).' (20–25) · PHP '.PHP_VERSION.' (≥ '.implode('.', $module->phpmin).')';
+	$available = LmdbProjectWorkflowConfig::massActions();
+	print '<p>'.$langs->trans('LmdbBulkTasks').' '.dolGetBadge($langs->trans($available ? 'Enabled' : 'Disabled'), '', $available ? 'status4' : 'status0').' '.$langs->trans('LmdbBulkReason').'</p>';
+} else {
+	print dol_escape_htmltag($module->name.' '.$module->version).' · '.dol_escape_htmltag($module->description).' · '.dol_escape_htmltag(implode(', ', $module->depends));
+}
+print dol_get_fiche_end();
+llxFooter();
+$db->close();

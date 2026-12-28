@@ -350,7 +350,26 @@
             }
         };
 
+        const folded = new Set();
+        const groups = new Map();
+        function fold(id, hide) {
+            const group = groups.get(id);
+            if (hide) folded.add(id);
+            else folded.delete(id);
+            group.toggle.setAttribute('aria-expanded', String(!hide));
+            group.icon.className = 'fas fa-chevron-' + (hide ? 'right' : 'down');
+            for (const row of group.rows) row.hidden = hide;
+        }
+        for (const name of ['expand', 'collapse']) {
+            board.querySelector('#lmdb-' + name).addEventListener('click', event => {
+                event.preventDefault();
+                for (const id of groups.keys()) fold(id, name === 'collapse');
+                fitGrid();
+            });
+        }
+
         function render() {
+            groups.clear();
             const days = dates();
             const body = el('tbody');
             let project = null;
@@ -359,13 +378,28 @@
                     const row = el('tr', undefined, 'lmdb-project');
                     const title = cell('th', undefined, 0, 'lmdb-fixed');
                     title.scope = 'row';
+                    const toggle = el('button', undefined, 'lmdb-fold');
+                    toggle.type = 'button';
+                    toggle.setAttribute('aria-label', task.projectLabel);
+                    const icon = el('span');
+                    icon.setAttribute('aria-hidden', 'true');
+                    toggle.append(icon);
+                    title.append(toggle);
+                    groups.set(task.project, {toggle, icon, rows: []});
+                    toggle.onclick = () => {
+                        fold(task.project, !folded.has(task.project));
+                        fitGrid();
+                    };
                     title.append(planningLink(task.projectHtml, task.projectTitle ? ' · ' + task.projectTitle : '', task.projectLabel));
                     row.append(title, cell('td', '', 0, 'lmdb-state'), cell('td', '', days.length));
                     body.append(row);
                     project = task.project;
                 }
-                body.append(...taskRows(task, days));
+                const rows = taskRows(task, days);
+                groups.get(project).rows.push(...rows);
+                body.append(...rows);
             }
+            for (const id of groups.keys()) fold(id, folded.has(id));
             if (!tasks.length) {
                 const row = el('tr');
                 row.append(cell('td', 'Aucune tâche sur ce planning.', days.length + 2));

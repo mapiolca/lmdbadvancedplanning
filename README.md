@@ -61,3 +61,13 @@ Un administrateur interne disposant des droits nécessaires peut créer une fois
 
 Il faut pouvoir consulter le projet, saisir du temps et modifier tous les projets pour imputer des heures à un autre utilisateur. Les restrictions de date natives restent applicables. Les pointages multiples, liés à une facture, à une intervention, à un produit ou créés hors de cette fonction sont protégés. Le module appelle les méthodes de temps de la tâche avec leurs déclencheurs natifs. Aucune table supplémentaire.
 Test isolé avec doublures : `php test/agency.php`.
+
+## Projets et Gantt
+
+Après mise à jour, réactiver le module dans chaque entité pour enregistrer les hooks et le rôle externe PROJECTADD. Un rôle existant reste intact. La fiche projet utilise ce lien natif pour choisir un contact accessible, même chez un autre tiers. Sans contact, elle utilise le tiers du projet. Les liens multiples demandent une vérification dans Contacts/Adresses.
+
+Les options de JPSUN sont reprises à l’activation si leur équivalent local manque. Une option active dans JPSUN lui laisse la priorité. Vérifier les réglages par entité avant de désactiver JPSUN. La signature du devis propose le rattachement à un projet existant ou la création avec délai de livraison. Les commandes issues du workflow sont prises en compte. Une commande isolée ne déclenche pas la création. Les trois réglages de clôture pilotent les dates de fin et l’avancement des tâches.
+
+Les actions de masse sur les tâches sont déléguées à JPSUN lorsqu’il est actif et exclues à partir de Dolibarr 25. Tester les branches simulées avec `php test/workflows.php 24` et `php test/workflows.php 25`.
+
+Le chevron de chaque projet et les deux commandes globales masquent ou affichent les lignes Prévu et Réalisé ensemble. Les totaux incluent toujours les lignes masquées. Le repli est conservé pendant les changements de période dans la page.

@@ -18,11 +18,13 @@ class modLmdbAdvancedPlanning extends DolibarrModules
         $this->const_name = 'MAIN_MODULE_LMDBADVANCEDPLANNING';
         $this->picto = 'project';
         $this->need_dolibarr_version = array(20, 0);
-        $this->phpmin = array(7, 4);
+        $this->phpmin = array(8, 0);
+        $this->config_page_url = array('setup.php@lmdbadvancedplanning');
         $this->depends = array('modProjet');
         $this->langfiles = array('lmdbadvancedplanning@lmdbadvancedplanning');
         $this->module_parts = array(
-            'hooks' => array('data' => array('main'), 'entity' => '0'),
+            'triggers' => 1,
+            'hooks' => array('data' => array('main', 'projectcard', 'propalcard', 'tasklist', 'projecttasklist', 'projecttaskscard'), 'entity' => '0'),
             'moduleforexternal' => 1,
         );
         if (!isset($conf->lmdbadvancedplanning)) {
@@ -66,6 +68,28 @@ class modLmdbAdvancedPlanning extends DolibarrModules
         if ($this->_load_tables('/lmdbadvancedplanning/sql/') < 0) {
             return -1;
         }
+
+		// Shared Dolibarr dictionary. Keep any existing PROJECTADD role and its links.
+		$sql = "INSERT INTO ".MAIN_DB_PREFIX."c_type_contact (element,source,code,libelle,active,position)"
+			." SELECT 'project','external','PROJECTADD','JobsiteProjectAddress',1,1 FROM DUAL"
+			." WHERE NOT EXISTS (SELECT 1 FROM ".MAIN_DB_PREFIX."c_type_contact WHERE element='project' AND source='external' AND code='PROJECTADD')";
+		if (!$this->db->query($sql)) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+
+		global $conf;
+		require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
+		require_once __DIR__.'/../../class/projectworkflowconfig.class.php';
+		foreach (LmdbProjectWorkflowConfig::OPTIONS as $key => $default) {
+			$name = 'LMDBADVANCEDPLANNING_'.$key;
+			$legacy = getDolGlobalString('JPSUN_'.$key, '__absent__');
+			if (getDolGlobalString($name, '__absent__') === '__absent__' && $legacy !== '__absent__'
+				&& dolibarr_set_const($this->db, $name, $legacy, 'chaine', 0, '', (int) $conf->entity) <= 0) {
+				$this->error = $this->db->lasterror();
+				return -1;
+			}
+		}
 
         $fields = new ExtraFields($this->db);
         $labels = $fields->fetch_name_optionals_label('projet_task');

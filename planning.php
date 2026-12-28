@@ -71,6 +71,8 @@ llxHeader('', $langs->trans('LmdbPlanning'), '', '', 0, 0,
         </div>
     </div>
     <div class="lmdb-presence">
+        <a href="#" id="lmdb-expand" class="notasortlink" aria-label="<?php echo $langs->trans('ExpandAll'); ?>"><?php echo img_picto($langs->trans('ExpandAll'), 'folder-open', 'class="paddingright"'); ?><span class="hideonsmartphone"><?php echo $langs->trans('ExpandAll'); ?></span></a>
+        <a href="#" id="lmdb-collapse" class="notasortlink" aria-label="<?php echo $langs->trans('UndoExpandAll'); ?>"><?php echo img_picto($langs->trans('UndoExpandAll'), 'folder', 'class="paddingright"'); ?><span class="hideonsmartphone"><?php echo $langs->trans('UndoExpandAll'); ?></span></a>
         <strong>Sur le planning</strong>
         <span id="lmdb-online" aria-live="polite">Connexion…</span>
     </div>

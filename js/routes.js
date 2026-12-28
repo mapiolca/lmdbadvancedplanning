@@ -91,7 +91,18 @@
             input.onchange = () => {
                 const v = input.value;
                 obj[key] = v === '' ? null : kind === 'number' ? Number(v) : kind === 'bool' ? v === 'true' : v;
-                if (key==='name' && obj.services) drawEditor('V'+obj.id);
+                if ((obj===day && key==='depot') || (obj.services && key==='place')) {
+                    const id = obj===day ? 'D' : obj.id;
+                    for (const [from,line] of Object.entries(day.matrix)) {
+                        for (const to of Object.keys(line)) {
+                            if (from===id || to===id) delete line[to];
+                        }
+                    }
+                    refreshRoads();
+                }
+                if (obj.services && ['place','duration'].includes(key)) {
+                    input.closest('details').querySelector('summary').textContent = jobTitle(obj);
+                } else if (obj.services && key==='name') drawEditor('V'+obj.id);
                 if (after) after();
                 schedule();
             };
@@ -120,6 +131,8 @@
             }
             draw();
         }
+        let refreshRoads;
+        const jobTitle = job => job.name+' · '+(job.place||'—')+' · '+(job.duration ? job.duration+' min' : t('duration'));
         const options = () => Object.fromEntries(day.jobs.map(j=>[j.id,j.name]));
         function drawEditor(open = '') {
             const $ = window.jQuery;
@@ -152,7 +165,7 @@
             const jobs = details(editor,t('jobs')+' ('+day.jobs.length+')',open==='jobs'||open.startsWith('V'));
             jobs.append(elem('p',t('durationHint')));
             day.jobs.forEach((job,i)=>{
-                const box = details(jobs,job.name+' · '+job.place+' · '+(job.duration ? job.duration+' min' : t('duration')),open==='V'+job.id);
+                const box = details(jobs,jobTitle(job),open==='V'+job.id);
                 const edit = ()=>drawEditor('V'+job.id);
                 group(box,field(t('name'),job,'name'),field(t('place'),job,'place'),
                     field(t('status'),job,'status','text',{due:t('dueStatus'),urgent:t('urgent'),upcoming:t('upcoming'),ineligible:t('ineligible')}),
@@ -181,17 +194,21 @@
                 day.matrix[id]={};drawEditor('V'+id);schedule();
             }));
             const roads = details(editor,t('matrix'),open==='matrix');
-            roads.append(elem('p',t('roads')));
-            const places = {D:day.depot,...options()};
-            const matrixRow = table(roads,[t('fromTo'),...Object.values(places)]);
-            for (const [a,name] of Object.entries(places)) {
-                matrixRow(name,...Object.keys(places).map(b=>{
-                    if (a===b) return '—';
-                    const box = field(name+' → '+places[b],day.matrix[a],b,'number');
-                    box.className='lr-road';
-                    return box;
-                }));
-            }
+            refreshRoads = () => {
+                while (roads.children.length > 1) roads.lastChild.remove();
+                roads.append(elem('p',t('roads')));
+                const places = {D:day.depot,...options()};
+                const matrixRow = table(roads,[t('fromTo'),...Object.values(places)]);
+                for (const [a,name] of Object.entries(places)) {
+                    matrixRow(name,...Object.keys(places).map(b=>{
+                        if (a===b) return '—';
+                        const box = field(name+' → '+places[b],day.matrix[a],b,'number');
+                        box.className='lr-road';
+                        return box;
+                    }));
+                }
+            };
+            refreshRoads();
             const later = details(editor,t('reports'),open==='reports');
             later.append(elem('p',t('reportHint')));
             day.alternatives = day.alternatives || [];
