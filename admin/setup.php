@@ -25,6 +25,21 @@ if (GETPOST('action', 'aZ09') === 'setwindow') {
 	header('Location: '.$url);
 	exit;
 }
+if (GETPOST('action','aZ09') === 'setroutecap') {
+	$token = GETPOST('token','alpha',2);
+	if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_string($token) || !$token || !hash_equals((string) currentToken(),$token)) accessforbidden();
+	$hours = GETPOST('caphour','alphanohtml',2);
+	$minutes = GETPOST('capmin','alphanohtml',2);
+	if (!is_string($hours) || !is_string($minutes) || !preg_match('/^[0-9]{0,2}$/D',$hours) || !preg_match('/^[0-9]{0,2}$/D',$minutes)
+		|| (int) $minutes > 59 || ($cap = (int) $hours * 60 + (int) $minutes) < 1 || $cap > 1440
+		|| dolibarr_set_const($db,'LMDBADVANCEDPLANNING_ROUTE_CAP',$cap,'chaine',0,'',(int) $conf->entity) <= 0) {
+		setEventMessages($langs->trans('Error'),null,'errors');
+	} else {
+		setEventMessages($langs->trans('RecordSaved'),null,'mesgs');
+	}
+	header('Location: '.$url);
+	exit;
+}
 $tab = GETPOST('tab', 'alpha');
 if (!in_array($tab, array('about', 'compatibility'), true)) $tab = 'settings';
 llxHeader('', $module->name);
@@ -32,6 +47,12 @@ print load_fiche_titre($module->name, '<a href="'.DOL_URL_ROOT.'/admin/modules.p
 $head = array(array($url, $langs->trans('Settings'), 'settings'), array($url.'?tab=compatibility', $langs->trans('Compatibility'), 'compatibility'), array($url.'?tab=about', $langs->trans('About'), 'about'));
 print dol_get_fiche_head($head, $tab, $module->name, -1, 'project');
 if ($tab === 'settings') {
+	$form = new Form($db);
+	print '<form method="post" action="'.$url.'"><input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="setroutecap">';
+	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('LmdbRoutes').'</th><th class="right">'.$langs->trans('Value').'</th></tr>';
+	print '<tr class="oddeven"><td>'.$langs->trans('LmdbCap').'</td><td class="right">';
+	$form->select_duration('cap',getDolGlobalInt('LMDBADVANCEDPLANNING_ROUTE_CAP',468)*60,0,'text');
+	print ' <button class="button">'.$langs->trans('Save').'</button></td></tr></table></form>';
 	print '<p>'.$langs->trans('LmdbInheritance').'</p><div class="div-table-responsive-no-min"><table class="noborder centpercent">';
 	print '<tr class="liste_titre"><th>'.$langs->trans('Projects').'</th><th class="right">'.$langs->trans('Value').'</th></tr>';
 	foreach ($values as $key => $value) {

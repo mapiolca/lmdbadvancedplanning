@@ -222,3 +222,17 @@ LmdbapAutoProjectDeliveryDelaySaveError=Unable to save the delivery delay on the
 LmdbInheritance=Settings are inherited per entity. When JPSUN already handles an action, configure it in JPSUN.
 LmdbBulkTasks=Bulk task actions
 LmdbBulkReason=Dolibarr 20 to 24. Older active JPSUN versions retain these actions.
+
+LmdbCap=Estimated time per project must be less than (hours and minutes)
+LmdbNewRoute=New route
+LmdbRouteList=Route list
+LmdbEligible=Eligible projects
+LmdbTeamSize=%s people
+LmdbEligibility=Open projects on this date with less than %3$s on site. Over or at limit %1$s. Missing workload or crew size %2$s.
+LmdbRefresh=Refresh projects
+LmdbDraftError=Cannot create draft. Check depot, projects and team.
+LmdbCreateDraft=Create draft
+LmdbRoute_saveDraft=Save draft
+LmdbRoute_saved=Draft saved
+LmdbRoute_conflict=Draft changed elsewhere. Reload the record.
+LmdbSimulator=Simulator

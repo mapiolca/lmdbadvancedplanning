@@ -54,7 +54,7 @@ class modLmdbAdvancedPlanning extends DolibarrModules
             'prefix' => img_picto('', 'fa-route', 'class="pictofixedwidth valignmiddle paddingright"'),
             'mainmenu' => 'project',
             'leftmenu' => 'lmdbadvancedplanningroutes',
-            'url' => '/lmdbadvancedplanning/routes.php',
+            'url' => '/lmdbadvancedplanning/list.php',
             'langs' => 'lmdbadvancedplanning@lmdbadvancedplanning',
             'position' => 131,
             'enabled' => 'isModEnabled("lmdbadvancedplanning")',
@@ -62,6 +62,20 @@ class modLmdbAdvancedPlanning extends DolibarrModules
             'target' => '',
             'user' => 0,
         );
+        foreach (array('route_new'=>'LmdbNewRoute', 'list'=>'LmdbRouteList') as $page=>$title) {
+            $create = $page === 'route_new';
+            $this->menu[] = array(
+                'fk_menu'=>'fk_mainmenu=project,fk_leftmenu=lmdbadvancedplanningroutes',
+                'type'=>'left', 'titre'=>$title, 'mainmenu'=>'project',
+                'prefix'=>img_picto('', $create ? 'fa-plus-circle' : 'fa-list', 'class="pictofixedwidth valignmiddle paddingright"'),
+                'leftmenu'=>'lmdbroute'.$page, 'url'=>'/lmdbadvancedplanning/'.$page.'.php',
+                'langs'=>'lmdbadvancedplanning@lmdbadvancedplanning', 'position'=>$create ? 132 : 133,
+                'enabled'=>'isModEnabled("lmdbadvancedplanning") && isModEnabled("projet")',
+                'perms'=>'($user->hasRight("projet","lire") || $user->hasRight("projet","all","lire"))'
+                    .($create ? ' && ($user->hasRight("projet","creer") || $user->hasRight("projet","all","creer"))' : ''),
+                'target'=>'', 'user'=>0,
+            );
+        }
     }
 
     public function init($options = '')

@@ -225,3 +225,17 @@ LmdbapAutoProjectDeliveryDelaySaveError=Impossible d'enregistrer le délai de li
 LmdbInheritance=Les réglages existants sont repris par entité. Lorsque JPSUN gère déjà une action, modifiez-la dans JPSUN.
 LmdbBulkTasks=Actions de masse sur les tâches
 LmdbBulkReason=Dolibarr 20 à 24. Les anciennes versions actives de JPSUN conservent ces actions.
+
+LmdbCap=Durée estimée par projet, strictement inférieure à (heures et minutes)
+LmdbNewRoute=Nouvelle tournée
+LmdbRouteList=Liste des tournées
+LmdbEligible=Projets éligibles
+LmdbTeamSize=%s pers.
+LmdbEligibility=Projets ouverts à cette date, durée sur site inférieure à %3$s. Hors seuil  %1$s. Charge ou effectif à compléter  %2$s.
+LmdbRefresh=Actualiser les projets
+LmdbDraftError=Création impossible. Vérifiez le dépôt, les projets et l’équipe.
+LmdbCreateDraft=Créer le brouillon
+LmdbRoute_saveDraft=Enregistrer le brouillon
+LmdbRoute_saved=Brouillon enregistré
+LmdbRoute_conflict=Brouillon modifié ailleurs. Rechargez la fiche.
+LmdbSimulator=Simulateur

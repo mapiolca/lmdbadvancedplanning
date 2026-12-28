@@ -67,13 +67,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			if (dol_set_user_param($db,$conf,$user,['LMDB_ROUTE_MODE'=>$day['mode']]) < 0) throw new RuntimeException('mode');
 		}
 		$_SESSION['lmdb_route_matrix'][$cacheId] = $cache;
+		if (GETPOST('action','aZ09',2) === 'savedraft') {
+			require_once __DIR__.'/class/lmdbplanningroute.class.php';
+			$draft = new LmdbPlanningRoute($db);
+			$draft->id = GETPOSTINT('id',2);
+			if ($draft->id <= 0 || !is_array($input['alternatives'] ?? null)) throw new InvalidArgumentException('invalid');
+			foreach ($input['alternatives'] as $slot) {
+				if (!is_array($slot) || !is_string($slot['id'] ?? null)) throw new InvalidArgumentException('invalid');
+			}
+			unset($input['future']);
+			$draft->storeDraft($user,$entity,(new LmdbManualRouteV1($input,$entity,$zone))->day(),$allowed,GETPOSTINT('revision',2));
+			$response['revision'] = $draft->revision;
+		}
 		$response['result'] = $result;
 		$response['loaded'] = date('H:i:s',$cache['at']);
 	} catch (InvalidArgumentException $e) {
 		$response['error'] = $e->getMessage();
 	} catch (Throwable $e) {
 		dol_syslog('LmdbDailyRoute simulation '.get_class($e).' line '.$e->getLine(),LOG_ERR);
-		$response['error'] = 'invalid';
+		$response['error'] = $e->getMessage() === 'conflict' ? 'conflict' : 'invalid';
 	}
 	echo json_encode($response,JSON_INVALID_UTF8_SUBSTITUTE);
 	$db->close();
@@ -89,21 +101,39 @@ foreach (file(__DIR__.'/langs/en_US/lmdbadvancedplanning.lang', FILE_IGNORE_NEW_
 }
 $config = ['demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,'token'=>newToken(),
 	'currency'=>$conf->currency,'leave'=>isModEnabled('holiday')];
+$id = GETPOSTINT('id');
+if ($id) {
+	require_once __DIR__.'/class/lmdbplanningroute.class.php';
+	$draft = new LmdbPlanningRoute($db);
+	try {
+		$config['draft'] = $draft->loadDraft($id,$user,$entity,$config['people']);
+	} catch (Throwable $e) {
+		accessforbidden();
+	}
+	$config['id'] = $id;
+	$config['revision'] = (int) $draft->revision;
+	$config['write'] = $user->hasRight('projet','creer') || $user->hasRight('projet','all','creer');
+}
 llxHeader('', $langs->trans('LmdbRoutes'), '', '', 0, 0,
 	['/lmdbadvancedplanning/js/routes.js?v='.filemtime(__DIR__.'/js/routes.js')],
 	['/lmdbadvancedplanning/css/routes.css?v='.filemtime(__DIR__.'/css/routes.css')]);
-$comparison = '';
+$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/list.php',1).'">'.$langs->trans('LmdbRouteList').'</a> · ';
 if ($user->hasRight('projet','all','lire')) {
 	require_once __DIR__.'/class/planningsnapshot.class.php';
 	try {
 		if (is_readable(LmdbPlanningSnapshot::path($entity))) {
-			$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/compare.php',1).'">'.$langs->trans('LmdbCompare').'</a> · ';
+			$comparison .= '<a href="'.dol_buildpath('/lmdbadvancedplanning/compare.php',1).'">'.$langs->trans('LmdbCompare').'</a> · ';
 		}
 	} catch (RuntimeException $e) {
 		// Optional snapshot storage is not configured for this entity.
 	}
 }
 print load_fiche_titre($langs->trans('LmdbRoutes'),$comparison.'<a href="'.dol_buildpath('/lmdbadvancedplanning/planning.php',1).'">'.$langs->trans('LmdbPlanning').'</a>','project');
+if ($id) {
+	print dol_get_fiche_head(array(array($_SERVER['PHP_SELF'].'?id='.$id,$langs->trans('LmdbRoutes'),'route')),'route','',-1);
+	print '<div class="refid">'.$draft->getNomUrl(1).' '.$draft->getLibStatut(5).'</div>';
+	print dol_get_fiche_end();
+}
 print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
 llxFooter();
 $db->close();

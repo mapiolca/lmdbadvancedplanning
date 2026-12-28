@@ -71,3 +71,11 @@ Les options de JPSUN sont reprises à l’activation si leur équivalent local m
 Les actions de masse sur les tâches sont déléguées à JPSUN uniquement en mode historique et exclues à partir de Dolibarr 25. Tester les branches simulées avec `php test/workflows.php 24` et `php test/workflows.php 25`.
 
 Le chevron de chaque projet et les deux commandes globales masquent ou affichent les lignes Prévu et Réalisé ensemble. Les totaux incluent toujours les lignes masquées. Le repli est conservé pendant les changements de période dans la page.
+
+### Brouillons de tournées
+
+Après mise à jour, recharger le module dans chaque entité pour installer les tables et menus. Dans Projets → Tournées → Nouvelle tournée, choisir la date, actualiser les projets, renseigner le dépôt et sélectionner les techniciens et projets. La liste est privée par auteur et entité. Lecture projet requise, création et enregistrement avec droit de création projet.
+
+Pour chaque projet ouvert déjà commencé ou sans début, additionner les charges prévues des tâches non terminées divisées par leurs effectifs requis. Une charge ou un effectif manquant exclut le projet. Le seuil strict de présélection se règle par entité en heures et minutes (7 h 48 par défaut). Le calcul utilise les secondes avant arrondi à la minute supérieure pour le moteur. Les plages, trajets, pauses et disponibilités restent à vérifier séparément. La modification du seuil ne transforme pas les brouillons existants.
+
+Le brouillon conserve les hypothèses saisies, y compris les adresses et durées initiales, avec des liens distincts vers projets et utilisateurs. Les calendriers et résultats sont recalculés. Enregistrer explicitement toute modification. Un conflit de révision impose de recharger la fiche. Aucune réservation ni intervention créée.

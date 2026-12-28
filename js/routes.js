@@ -67,8 +67,12 @@
             parent.append(box);
             return box;
         }
-        let day = clone(cfg.demo), demo = true, seq = 100, pending = false, revision = 0, queued = false;
-        let manual = null, timer;
+        let day = clone(cfg.draft || cfg.demo), demo = !cfg.draft, seq = 100, pending = false, revision = 0, queued = false;
+        let manual = day.order ? {order:day.order,baseline:day.baseline} : null, timer, saveQueued=false;
+        delete day.order;
+        delete day.baseline;
+        for (const row of [...day.jobs,...day.staff]) seq=Math.max(seq,(Number(row.id.slice(1))||0)+1);
+        day.matrix=Object.fromEntries(Object.entries(day.matrix).map(([id,line])=>[id,{...line}]));
         const editor = elem('div'), status = elem('div', null, 'lr-status'), results = elem('div');
         status.setAttribute('role', 'status');
         root.append(editor, status, results);
@@ -140,7 +144,8 @@
             editor.replaceChildren();
             const top = group(editor,elem('strong',demo ? t('demo') : t('manual'),'badge badge-status4'),
                 elem('span', t('notice')+' · '+day.timezone),
-                button(t('reset'),()=>confirmReplace(()=>reset(true))), button(t('blank'),()=>confirmReplace(()=>reset(false))));
+                ...(cfg.draft ? [] : [button(t('reset'),()=>confirmReplace(()=>reset(true))), button(t('blank'),()=>confirmReplace(()=>reset(false)))]));
+            if(cfg.write) top.append(button(t('saveDraft'),()=>{clearTimeout(timer);run(true);}));
             top.classList.add('lr-top');
             const controls = group(editor,field(t('date'),day,'date','date'),field(t('depot'),day,'depot'),
                 field(t('start'),day,'start','time'),field(t('end'),day,'end','time'),
@@ -240,8 +245,8 @@
             status.textContent=t('loading');
             timer=setTimeout(run,ms);
         }
-        async function run() {
-            if (pending) {queued=true;return;}
+        async function run(save=false) {
+            if (pending) {queued=true;saveQueued ||= save;return;}
             pending=true;
             const current=revision;
             try {
@@ -254,15 +259,18 @@
                     (next.windows[slot.id] ||= []).push([slot.a,slot.b]);
                     next.weather[slot.id]=job.services.map(()=>slot.weather);
                 }
-                delete data.alternatives;
-                if (manual) data.order=manual.order;
+                if(!save) delete data.alternatives;
+                if (manual) {data.order=manual.order;data.baseline=manual.baseline;}
                 const body = new URLSearchParams({token:cfg.token,scenario:JSON.stringify(data)});
+                if(save){body.set("action","savedraft");body.set("id",cfg.id);body.set("revision",cfg.revision);}
                 const response=await fetch(location.pathname,{method:'POST',body});
                 const payload=await response.json();
                 if (payload.token) cfg.token=payload.token;
-                if(current!==revision) return;
+                if(payload.revision) cfg.revision=payload.revision;
+                if(current!==revision && !payload.error) return;
                 if(payload.error) throw Error(t('invalid')+' · '+t(payload.error));
                 render(payload.result,payload.loaded);
+                if(payload.revision) status.textContent=t("saved")+" · "+status.textContent;
             } catch(e) {
                 if(current===revision){
                     status.classList.add('error');
@@ -271,7 +279,7 @@
                 }
             } finally {
                 pending=false;
-                if(queued){queued=false;run();}
+                if(queued){queued=false;const next=saveQueued;saveQueued=false;run(next);}
             }
         }
         function render(result,loaded) {
