@@ -21,15 +21,35 @@ final class LmdbProjectWorkflowConfig
 		return $values;
 	}
 
+	/** Only take over once the persisted hooks and trigger path are ready. */
+	public static function readyForHandover(): bool
+	{
+		global $conf;
+		$hooks = $conf->modules_parts['hooks']['lmdbadvancedplanning'] ?? array();
+		if (is_string($hooks)) $hooks = explode(':', $hooks);
+		return isModEnabled('lmdbadvancedplanning') && isModEnabled('project')
+			&& !empty($conf->modules_parts['triggers']['lmdbadvancedplanning'])
+			&& is_array($hooks) && !array_diff(array('propalcard', 'tasklist', 'projecttasklist', 'projecttaskscard'), $hooks);
+	}
+
+	public static function legacyOwner(): bool
+	{
+		if (!isModEnabled('jpsun')) return false;
+		if (!class_exists('JpsunProjectDelegation', false)) {
+			dol_include_once('/jpsun/class/jpsunprojectdelegation.class.php');
+		}
+		return !is_callable(array('JpsunProjectDelegation', 'active')) || !JpsunProjectDelegation::active();
+	}
+
 	public static function active(string $key): bool
 	{
 		return isModEnabled('lmdbadvancedplanning') && !empty(self::values()[$key])
-			&& !(isModEnabled('jpsun') && getDolGlobalInt('JPSUN_'.$key));
+			&& !(self::legacyOwner() && getDolGlobalInt('JPSUN_'.$key));
 	}
 
 	public static function massActions(): bool
 	{
 		return isModEnabled('lmdbadvancedplanning') && isModEnabled('project')
-			&& !isModEnabled('jpsun') && (int) DOL_VERSION < 25;
+			&& !self::legacyOwner() && (int) DOL_VERSION < 25;
 	}
 }

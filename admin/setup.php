@@ -37,7 +37,7 @@ if ($tab === 'settings') {
 	foreach ($values as $key => $value) {
 		$name = 'LMDBADVANCEDPLANNING_'.$key;
 		print '<tr class="oddeven"><td>'.$langs->trans($name).'</td><td class="right">';
-		if (isModEnabled('jpsun') && getDolGlobalInt('JPSUN_'.(strpos($key, 'AUTOPROJECT_') === 0 ? 'AUTOPROJECT_ON_PROPAL_SIGNED' : $key))) {
+		if (LmdbProjectWorkflowConfig::legacyOwner() && getDolGlobalInt('JPSUN_'.(strpos($key, 'AUTOPROJECT_') === 0 ? 'AUTOPROJECT_ON_PROPAL_SIGNED' : $key))) {
 			print 'JPSUN · '.((int) getDolGlobalInt('JPSUN_'.$key, LmdbProjectWorkflowConfig::OPTIONS[$key]));
 		} elseif ($key === 'AUTOPROJECT_DELIVERY_WINDOW_WORKDAYS') {
 			print '<form method="post" action="'.$url.'"><input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="setwindow">';

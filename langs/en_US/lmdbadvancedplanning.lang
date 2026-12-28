@@ -220,4 +220,4 @@ LmdbapAutoProjectDeliveryDelayInvalid=Delivery delay "%s" cannot be converted in
 LmdbapAutoProjectDeliveryDelaySaveError=Unable to save the delivery delay on the proposal.
 LmdbInheritance=Settings are inherited per entity. When JPSUN already handles an action, configure it in JPSUN.
 LmdbBulkTasks=Bulk task actions
-LmdbBulkReason=Dolibarr 20 to 24. When JPSUN is enabled it handles these actions.
+LmdbBulkReason=Dolibarr 20 to 24. Older active JPSUN versions retain these actions.

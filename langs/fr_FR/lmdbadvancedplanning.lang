@@ -223,4 +223,4 @@ LmdbapAutoProjectDeliveryDelayInvalid=Le délai de livraison "%s" ne peut pas ê
 LmdbapAutoProjectDeliveryDelaySaveError=Impossible d'enregistrer le délai de livraison sur le devis.
 LmdbInheritance=Les réglages existants sont repris par entité. Lorsque JPSUN gère déjà une action, modifiez-la dans JPSUN.
 LmdbBulkTasks=Actions de masse sur les tâches
-LmdbBulkReason=Dolibarr 20 à 24. Si JPSUN est actif, il conserve ces actions.
+LmdbBulkReason=Dolibarr 20 à 24. Les anciennes versions actives de JPSUN conservent ces actions.
