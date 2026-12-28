@@ -78,6 +78,7 @@
         root.append(editor, status, results);
         const modes = ['balanced', 'travel', 'due', 'custom'];
         const weather = ['unknown', 'indoor', 'safe', 'risk', 'blocked'];
+        let savedInputs=JSON.stringify(day);
         const cloneDay = () => clone(day);
         function field(label, obj, key, kind = 'text', options = null, after = null) {
             const wrap = elem('label', label);
@@ -88,7 +89,6 @@
                 }
             } else input.type = kind;
             input.setAttribute('aria-label',label);
-            if (obj===day && key==='depot' && cfg.draft?.depotId != null) input.readOnly = true;
             input.value = obj[key] ?? '';
             if (options && input.selectedIndex < 0) input.selectedIndex = 0;
             if (kind === 'number') { input.min = 0; input.step = 'any'; }
@@ -148,7 +148,7 @@
                 ...(cfg.draft ? [] : [button(t('reset'),()=>confirmReplace(()=>reset(true))), button(t('blank'),()=>confirmReplace(()=>reset(false)))]));
             if(cfg.write) document.getElementById('routeSave').onclick=()=>{clearTimeout(timer);run(true);};
             top.classList.add('lr-top');
-            const controls = group(editor,field(t('date'),day,'date','date'),field(t('depot'),day,'depot'),
+            const controls = group(editor,field(t('date'),day,'date','date'),...(cfg.draft ? [] : [field(t('depot'),day,'depot')]),
                 field(t('start'),day,'start','time'),field(t('end'),day,'end','time'),
                 field(t('limit'),day,'tolerance','number',Object.fromEntries(Array.from({length:17},(_,i)=>[i*15,i ? '+'+i*15+' min' : t('strict')]))),
                 field(t('mode'),day,'mode','text',modes,()=>drawEditor(open)));
@@ -253,6 +253,7 @@
             const current=revision;
             try {
                 const data = cloneDay();
+                const sentInputs=JSON.stringify(day);
                 data.future={};
                 for(const slot of data.alternatives) {
                     const job=data.jobs.find(j=>j.id===slot.id);
@@ -268,7 +269,11 @@
                 const response=await fetch(location.pathname,{method:'POST',body});
                 const payload=await response.json();
                 if (payload.token) cfg.token=payload.token;
-                if(payload.revision) cfg.revision=payload.revision;
+                if(payload.revision) {
+                    cfg.revision=payload.revision;
+                    savedInputs=sentInputs;
+                    if (data.depot!==cfg.draft.depot && current===revision) { location.reload(); return; }
+                }
                 if(current!==revision && !payload.error) return;
                 if(payload.error) throw Error(t('invalid')+' · '+t(payload.error));
                 render(payload.result,payload.loaded);
@@ -337,7 +342,15 @@
                 }
                 if(order.length) {
                     const row=table(box,[t('order'),t('visit'),t('travel'),t('arrival'),t('windowTitle'),t('minutes'),t('staffMin'),t('dateDue'),t('weather'),t('fixed')]);
-                    const editOrder=next=>{manual={order:next,baseline:manual?.baseline??r.return};schedule(0);};
+                    const editOrder=(next,move=false)=>{
+                        manual={order:next,baseline:manual?.baseline??r.return};
+                        schedule(0);
+                        // Never commit unrelated edits when dragging a saved visit.
+                        if (move && cfg.write && savedInputs===JSON.stringify(day)) {
+                            clearTimeout(timer);
+                            run(true);
+                        }
+                    };
                     order.forEach((id,pos)=>{
                         const j=jobs[id],s=r.stops?.[pos],job=day.jobs.find(x=>x.id===id);
                         if (!job) return;
@@ -345,9 +358,11 @@
                         for (const delta of [-1,1]) {
                             const target=pos+delta;
                             const move=button(t(delta<0?'up':'down')+' · '+j.name,()=>{
-                                const next=order.slice();[next[pos],next[target]]=[next[target],next[pos]];editOrder(next);
+                                const next=order.slice();[next[pos],next[target]]=[next[target],next[pos]];editOrder(next,true);
                             },delta<0?'arrow-up':'arrow-down');
-                            move.disabled=target<0||target>=order.length||j.lock!==null;
+                            move.className='buttonlink lineupdown';
+                            move.replaceChildren(document.getElementById(delta<0?'routeUp':'routeDown').content.cloneNode(true));
+                            move.disabled=target<0||target>=order.length||j.lock!==null||jobs[order[target]].lock!==null;
                             move.dataset.control=id+':'+delta;
                             actions.append(move);
                         }
@@ -367,10 +382,25 @@
                         lock.dataset.control=id+':lock';
                         duration.dataset.control=id+':duration';
                         lock.disabled=!s&&j.lock===null;
-                        row(actions,name,s?s.drive+' min':'—',s?minute(s.arrive):'—',s?minute(s.begin)+' – '+minute(s.time):'—',
+                        const line=row(actions,name,s?s.drive+' min':'—',s?minute(s.arrive):'—',s?minute(s.begin)+' – '+minute(s.time):'—',
                             time,j.required,j.due?(dateLabel(j.due)+(j.late>0?' · +'+j.late+' '+t('days'):'')):'—',
                             j.weather.map(([service,w])=>service+' · '+t(w)).join(' / ')||t('unknown'),lock);
+                        line.dataset.visit=id;
+                        line.cells[0].className='linecolmove tdlineupdown center';
+                        if (j.lock===null && order.length>1 && window.jQuery?.fn.sortable) {
+                            actions.append(elem('span','','fas fa-grip-vertical opacitymedium cursor-move'));
+                        }
                     });
+                    if (order.length>1 && window.jQuery?.fn.sortable) {
+                        window.jQuery(box.querySelector('tbody')).sortable({
+                            axis:'y', handle:'.fa-grip-vertical',
+                            update() {
+                                const next=Array.from(this.rows,line=>line.dataset.visit);
+                                window.jQuery(this).sortable('cancel');
+                                if(next.length===order.length && order.every((key,k)=>jobs[key].lock===null||next[k]===key)) editOrder(next,true);
+                            }
+                        });
+                    }
                 }
                 if(Object.keys(r.excluded).length) {
                     const list=details(box,t('excluded')+' ('+Object.keys(r.excluded).length+')',i===0);
@@ -402,6 +432,25 @@
                     || controls.find(el=>el.dataset.control.split(':')[0]===focus.split(':')[0]);
                 target?.focus();
             }
+        }
+        const depot=document.getElementById('routedepot');
+        if (depot) {
+            const changeDepot=()=>{
+                const id=Number(depot.value);
+                if (!cfg.depots[id]) return;
+                day.depot=cfg.depots[id];
+                if (id===-1) {
+                    if (cfg.draft.depotId==null) delete day.depotId;
+                    else day.depotId=cfg.draft.depotId;
+                } else day.depotId=id;
+                day.matrix.D={};
+                Object.values(day.matrix).forEach(line=>delete line.D);
+                manual=null;
+                drawEditor('matrix');
+                schedule();
+            };
+            if (window.jQuery) window.jQuery(depot).off('change.lmdbRoute').on('change.lmdbRoute',changeDepot);
+            else depot.onchange=changeDepot;
         }
         drawEditor();
         schedule(0);

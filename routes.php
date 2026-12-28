@@ -110,6 +110,15 @@ if ($id) {
 	} catch (Throwable $e) {
 		accessforbidden();
 	}
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/company.lib.php';
+	require_once __DIR__.'/class/routedepots.class.php';
+	$depots = array_filter(LmdbRouteDepots::choices($db,$entity,$mysoc));
+	$selectedDepot = $config['draft']['depotId'] ?? -1;
+	if (($depots[$selectedDepot] ?? null) !== $config['draft']['depot']) {
+		$selectedDepot = -1;
+		$depots = array(-1=>$config['draft']['depot']) + $depots;
+	}
+	$config['depots'] = $depots;
 	$config['id'] = $id;
 	$config['revision'] = (int) $draft->revision;
 	$config['write'] = $user->hasRight('projet','creer') || $user->hasRight('projet','all','creer');
@@ -123,6 +132,9 @@ if ($id) {
 	$object = $draft;
 	$hookmanager->initHooks(array('lmdbplanningroutecard','globalcard'));
 	lmdbRouteBanner($draft,'card');
+	print '<table class="border centpercent"><tr><td class="titlefield"><label for="routedepot">'.$langs->trans('LmdbRoute_depot').'</label></td><td>';
+	print Form::selectarray('routedepot',$depots,$selectedDepot,0,0,0,'',0,0,(int) !$config['write'],'','minwidth300');
+	print '</td></tr></table>';
 	print dol_get_fiche_end();
 } else {
 	$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/list.php',1).'">'.$langs->trans('LmdbRouteList').'</a> · ';
@@ -138,6 +150,7 @@ if ($id) {
 	}
 	print load_fiche_titre($langs->trans('LmdbRoutes'),$comparison.'<a href="'.dol_buildpath('/lmdbadvancedplanning/planning.php',1).'">'.$langs->trans('LmdbPlanning').'</a>','project');
 }
+print '<template id="routeUp">'.img_up('default',0,'imgupforline').'</template><template id="routeDown">'.img_down('default',0,'imgdownforline').'</template>';
 print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
 if ($id) {
 	print '<div class="tabsAction">';

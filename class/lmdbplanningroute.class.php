@@ -5,6 +5,9 @@ require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
 /** Private simulations. No appointments, interventions or resource reservations. */
 class LmdbPlanningRoute extends CommonObject
 {
+	public $table_element_line = 'lmdbplanning_route_visit';
+	public $fk_element = 'fk_route';
+	protected $childtables = array('lmdbplanning_route_visit','lmdbplanning_route_link');
 	public $module = 'lmdbadvancedplanning';
 	public $element = 'lmdbplanningroute';
 	public $table_element = 'lmdbplanning_route';
@@ -73,6 +76,25 @@ class LmdbPlanningRoute extends CommonObject
 			throw new RuntimeException('draft');
 		}
 		$data = json_decode(base64_decode($this->scenario, true), true, 32, JSON_THROW_ON_ERROR);
+		// Legacy snapshots are converted transactionally on their next save.
+		if (!isset($data['jobs'])) {
+			$data['jobs'] = array();
+			$ranks = array();
+			$visits = $this->db->query('SELECT slot_code,rang,scenario FROM '.MAIN_DB_PREFIX.$this->table_element_line.' WHERE entity='.$entity.' AND fk_route='.$id.' ORDER BY input_position');
+			if (!$visits) throw new RuntimeException('draft');
+			while ($visit = $this->db->fetch_object($visits)) {
+				$job = json_decode(base64_decode($visit->scenario,true),true,32,JSON_THROW_ON_ERROR);
+				if (($job['id'] ?? null) !== $visit->slot_code) throw new RuntimeException('draft');
+				$data['jobs'][] = $job;
+				if ($visit->rang > 0) $ranks[(int) $visit->rang] = $visit->slot_code;
+			}
+			if (count($data['jobs']) !== $data['visitCount']) throw new RuntimeException('draft');
+			unset($data['visitCount']);
+			if ($ranks) {
+				ksort($ranks);
+				$data['order'] = array_values($ranks);
+			}
+		}
 		$res = $this->db->query('SELECT slot_code,fk_project,fk_user FROM '.MAIN_DB_PREFIX.'lmdbplanning_route_link WHERE entity='.$entity.' AND fk_route='.$id);
 		if (!$res) throw new RuntimeException('draft');
 		$links = array();
@@ -111,11 +133,13 @@ class LmdbPlanningRoute extends CommonObject
 					.' AND status=0 AND fk_user_creat='.(int) $user->id.' FOR UPDATE');
 				if (!$res || !($row = $db->fetch_object($res)) || (int) $row->revision !== $expected) throw new RuntimeException('conflict');
 				$old = $this->loadDraft((int) $this->id, $user, $entity, $people);
-				// Keep the departure snapshot with the travel times it was calculated for.
-				if (isset($old['depotId'])) {
-					if ($data['depot'] !== $old['depot']) throw new RuntimeException('depot');
-					$data['depotId'] = $old['depotId'];
-				} else unset($data['depotId']);
+				if (($data['depotId'] ?? null) !== ($old['depotId'] ?? null) || $data['depot'] !== $old['depot']) {
+					require_once DOL_DOCUMENT_ROOT.'/core/lib/company.lib.php';
+					require_once __DIR__.'/routedepots.class.php';
+					global $mysoc;
+					$depots = LmdbRouteDepots::choices($db,$entity,$mysoc);
+					if (!is_int($data['depotId'] ?? null) || ($depots[$data['depotId']] ?? '') !== $data['depot']) throw new RuntimeException('depot');
+				}
 				foreach ($old['jobs'] as $job) $existing[$job['id']] = $job['projectId'] ?? null;
 				$this->oldcopy = clone $this;
 			} elseif ($expected !== 0) {
@@ -140,10 +164,16 @@ class LmdbPlanningRoute extends CommonObject
 			$this->label = trim($data['depot']);
 			$this->route_date = dol_stringtotime($data['date'], 0);
 			// Snapshot of editable simulation inputs, never the solver output or calendar records.
+			$jobs = $data['jobs'];
+			$order = $data['order'] ?? array();
+			if (!is_array($order) || count(array_unique($order)) !== count($order) || array_diff($order,array_column($jobs,'id'))) throw new RuntimeException('order');
+			$data['visitCount'] = count($jobs);
+			unset($data['jobs'],$data['order']);
 			$this->scenario = base64_encode(json_encode($data, JSON_THROW_ON_ERROR));
 			if (!$this->id) $this->ref = '(PROV)';
 			$result = $this->id ? $this->updateCommon($user) : $this->createCommon($user);
 			if ($result <= 0) throw new RuntimeException('draft');
+			$this->saveVisits($jobs,$order,$entity);
 			$table = MAIN_DB_PREFIX.'lmdbplanning_route_link';
 			if (!$db->query('DELETE FROM '.$table.' WHERE entity='.$entity.' AND fk_route='.(int) $this->id)) throw new RuntimeException('draft');
 			foreach ($links as $slot=>[$project,$person]) {
@@ -154,6 +184,62 @@ class LmdbPlanningRoute extends CommonObject
 		} catch (Throwable $e) {
 			$db->rollback();
 			throw $e;
+		}
+	}
+
+	/** @param list<array<string,mixed>> $jobs
+	 *  @param list<string> $order
+	 */
+	private function saveVisits(array $jobs, array $order, int $entity): void
+	{
+		$db = $this->db;
+		$table = MAIN_DB_PREFIX.$this->table_element_line;
+		$scope = 'entity='.$entity.' AND fk_route='.(int) $this->id;
+		$res = $db->query('SELECT rowid,slot_code FROM '.$table.' WHERE '.$scope.' FOR UPDATE');
+		if (!$res) throw new RuntimeException('draft');
+		$remaining = $ids = array();
+		while ($row = $db->fetch_object($res)) $remaining[$row->slot_code] = (int) $row->rowid;
+		foreach ($jobs as $i=>$job) {
+			$key = $job['id'];
+			$payload = base64_encode(json_encode($job,JSON_THROW_ON_ERROR));
+			if (isset($remaining[$key])) {
+				$id = $remaining[$key];
+				unset($remaining[$key]);
+				if (!$db->query("UPDATE ".$table." SET rang=0,input_position=".(int) $i.",scenario='".$db->escape($payload)."' WHERE ".$scope." AND rowid=".$id)) throw new RuntimeException('draft');
+			} else {
+				if (!$db->query("INSERT INTO ".$table." (entity,fk_route,slot_code,input_position,scenario) VALUES (".$entity.",".(int) $this->id.",'".$db->escape($key)."',".(int) $i.",'".$db->escape($payload)."')")) throw new RuntimeException('draft');
+				$id = (int) $db->last_insert_id($table);
+				if ($id <= 0) throw new RuntimeException('draft');
+			}
+			$ids[$key] = $id;
+		}
+		foreach ($remaining as $id) {
+			if (!$db->query('DELETE FROM '.$table.' WHERE '.$scope.' AND rowid='.$id)) throw new RuntimeException('draft');
+		}
+		foreach (array_values($order) as $position=>$key) {
+			if ($this->updateRangOfLine($ids[$key],$position+1)<0) throw new RuntimeException('order');
+		}
+	}
+
+	public function delete($user, $notrigger = 0)
+	{
+		global $conf;
+		if (!$user->id || $user->socid || !isModEnabled('lmdbadvancedplanning') || !isModEnabled('projet')
+			|| (!$user->hasRight('projet','supprimer') && !$user->hasRight('projet','all','supprimer'))
+			|| (!$user->hasRight('projet','lire') && !$user->hasRight('projet','all','lire'))) return -1;
+		require_once __DIR__.'/routeavailability.class.php';
+		$entity = (int) $conf->entity;
+		if (!$this->db->begin()) return -1;
+		try {
+			$res = $this->db->query('SELECT revision FROM '.MAIN_DB_PREFIX.$this->table_element.' WHERE rowid='.(int) $this->id.' AND entity='.$entity.' AND status=0 AND fk_user_creat='.(int) $user->id.' FOR UPDATE');
+			if (!$res || !($row = $this->db->fetch_object($res)) || (int) $row->revision !== (int) $this->revision) throw new RuntimeException('conflict');
+			$this->loadDraft((int) $this->id,$user,$entity,(new LmdbRouteAvailability($this->db,$user,$entity))->candidates());
+			if ($this->deleteCommon($user,$notrigger,1)<=0 || !$this->db->commit()) throw new RuntimeException('draft');
+			return 1;
+		} catch (Throwable $e) {
+			$this->db->rollback();
+			$this->error = 'Error';
+			return -1;
 		}
 	}
 }

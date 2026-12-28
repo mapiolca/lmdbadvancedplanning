@@ -87,3 +87,5 @@ Les onglets Notes, Fichiers joints et Événements/Agenda utilisent les composan
 Dans les réglages, Dépôts permet de créer un établissement natif même sans GRH et de choisir les établissements ouverts utilisés par entité. Sans sélection, la nouvelle tournée utilise Société ou organisation. Le brouillon conserve le point de départ avec sa matrice de trajets. Les anciens départs libres restent modifiables.
 
 Recharger le module pour initialiser le modèle tournee. Le PDF recalcule la première proposition du dernier brouillon enregistré avec les disponibilités courantes. La miniature nécessite la conversion PDF native du serveur.
+
+Les visites sont des lignes du brouillon. Les anciennes simulations sont converties à la prochaine sauvegarde. Le rang zéro signifie hors ordre manuel. Un déplacement mémorise le parcours choisi sans réservation. En présence de saisies non enregistrées, utiliser Enregistrer le brouillon pour confirmer l’ensemble. La suppression métier du brouillon emporte ses visites et liaisons.
