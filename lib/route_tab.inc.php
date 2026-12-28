@@ -40,6 +40,19 @@ if ($tab === 'note') {
 		exit;
 	}
 } elseif ($tab === 'document') {
+	if ($action === 'builddoc') {
+		if (!$post || !$permissiontoadd || GETPOST('model','alphanohtml',2) !== 'tournee') accessforbidden();
+		try {
+			require_once __DIR__.'/../core/modules/lmdbadvancedplanning/doc/pdf_tournee.modules.php';
+			$ok = (new pdf_tournee($db))->write_file($object,$langs)>0;
+		} catch (Throwable $e) {
+			dol_syslog('Route PDF '.get_class($e).' '.basename($e->getFile()).' '.$e->getLine(),LOG_ERR);
+			$ok = false;
+		}
+		setEventMessages($langs->trans($ok ? 'RecordSaved' : 'Error'),null,$ok ? 'mesgs' : 'errors');
+		header('Location: '.dol_buildpath('/lmdbadvancedplanning/'.(GETPOST('origin','alpha') === 'card' ? 'routes.php' : 'route_document.php'),1).'?id='.$id);
+		exit;
+	}
 	if (!$post && (GETPOST('sendit','alpha') || GETPOST('linkit','alpha') || GETPOST('renamefilesave','alpha'))) accessforbidden();
 	$relativepathwithnofile = $object->element.'/'.dol_sanitizeFileName($object->ref).'/';
 	$sortfield = in_array($sortfield,array('name','size','date'),true) ? $sortfield : 'name';
@@ -57,6 +70,7 @@ if ($tab === 'note') {
 }
 print dol_get_fiche_end();
 if ($tab === 'document') {
+	lmdbRouteDocuments($object,$permissiontoadd,'document');
 	$filearray = dol_dir_list($upload_dir,'files',0,'','(\.meta|_preview.*\.png)$',$sortfield,$sortorder === 'DESC' ? SORT_DESC : SORT_ASC,1);
 	include DOL_DOCUMENT_ROOT.'/core/tpl/document_actions_post_headers.tpl.php';
 } elseif ($tab === 'agenda') {

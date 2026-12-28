@@ -124,12 +124,6 @@ if ($id) {
 	$hookmanager->initHooks(array('lmdbplanningroutecard','globalcard'));
 	lmdbRouteBanner($draft,'card');
 	print dol_get_fiche_end();
-	print '<div class="tabsAction">';
-	$action = '';
-	$parameters = array('id'=>$id);
-	$hookmanager->executeHooks('addMoreActionsButtons',$parameters,$object,$action);
-	if ($config['write']) print '<button type="button" class="butAction" id="routeSave">'.$langs->trans('LmdbRoute_saveDraft').'</button>';
-	print '<button type="button" class="butAction" id="routeCompute">'.$langs->trans('LmdbRoute_calculate').'</button></div>';
 } else {
 	$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/list.php',1).'">'.$langs->trans('LmdbRouteList').'</a> · ';
 	if ($user->hasRight('projet','all','lire')) {
@@ -146,10 +140,14 @@ if ($id) {
 }
 print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
 if ($id) {
+	print '<div class="tabsAction">';
+	$action = '';
+	$parameters = array('id'=>$id);
+	$hookmanager->executeHooks('addMoreActionsButtons',$parameters,$object,$action);
+	if ($config['write']) print '<button type="button" class="butAction" id="routeSave">'.$langs->trans('LmdbRoute_saveDraft').'</button>';
+	print '<button type="button" class="butAction" id="routeCompute">'.$langs->trans('LmdbRoute_calculate').'</button></div>';
 	print '<div class="fichecenter"><div class="fichehalfleft">';
-	$formfile = new FormFile($db);
-	$urlsource = dol_buildpath('/lmdbadvancedplanning/route_document.php',1).'?id='.$id;
-	print $formfile->showdocuments($draft->module,$draft->element.'/'.dol_sanitizeFileName($draft->ref),$draft->documentDirectory(),$urlsource,0,0,'',1,0,0,0,0,'','','','','',$draft);
+	lmdbRouteDocuments($draft,$config['write']);
 	$form->showLinkedObjectBlock($draft);
 	print '</div><div class="fichehalfright">';
 	if (isModEnabled('agenda') && $user->hasRight('agenda','myactions','read')) {

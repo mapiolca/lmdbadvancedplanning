@@ -23,6 +23,25 @@ function lmdbRouteBanner(LmdbPlanningRoute $object, string $tab): void
 	complete_head_from_modules($GLOBALS['conf'],$langs,$object,$head,$h,'lmdbplanningroute@lmdbadvancedplanning');
 	print dol_get_fiche_head($head,$tab,$langs->trans('LmdbRouteCard'),-1,'fa-route');
 	$back = '<a href="'.$url.'list.php">'.$langs->trans('BackToList').'</a>';
-	dol_banner_tab($object,'id',$back,0,'rowid','ref','<div class="refidno">'.dol_escape_htmltag($object->label).' · '.dol_print_date($object->route_date,'day').'</div>');
+	$ref = dol_sanitizeFileName($object->ref);
+	$file = $object->documentDirectory().'/'.$ref.'.pdf';
+	$thumb = $file.'_preview.png';
+	$left = '';
+	if (!getDolGlobalString('MAIN_DISABLE_PDF_THUMBS') && is_file($file) && is_file($thumb) && !is_link($file) && !is_link($thumb) && filemtime($thumb)>=filemtime($file)) {
+		$link = DOL_URL_ROOT.'/document.php?modulepart=lmdbadvancedplanning&amp;attachment=0&amp;file='.rawurlencode($object->element.'/'.$ref.'/'.$ref.'.pdf');
+		$left = '<div class="floatleft inline-block valignmiddle divphotoref"><div class="photoref"><a href="'.$link.'"><img class="photo photowithborder" height="80" alt="PDF" src="'.$link.'_preview.png&amp;v='.filemtime($thumb).'"></a></div></div>';
+	}
+	dol_banner_tab($object,'id',$back,0,'rowid','ref','<div class="refidno">'.dol_escape_htmltag($object->label).' · '.dol_print_date($object->route_date,'day').'</div>','',0,$left);
 	print '<div class="underbanner clearboth"></div>';
+}
+
+function lmdbRouteDocuments(LmdbPlanningRoute $route, bool $write, string $origin = 'card'): void
+{
+	global $db,$langs;
+	require_once __DIR__.'/../core/modules/lmdbadvancedplanning/modules_lmdbplanningroute.php';
+	$generate = $write && isset(ModelePDFLmdbPlanningRoute::liste_modeles($db)['tournee']);
+	$url = dol_buildpath('/lmdbadvancedplanning/route_document.php',1).'?id='.(int) $route->id.'&origin='.$origin;
+	if ($generate) print '<div class="opacitymedium">'.$langs->trans('LmdbRoutePDF').'</div>';
+	$files = new FormFile($db);
+	print $files->showdocuments($route->module.':LmdbPlanningRoute',$route->element.'/'.dol_sanitizeFileName($route->ref),$route->documentDirectory(),$url,(int) $generate,0,getDolGlobalString('LMDBADVANCEDPLANNING_ROUTE_ADDON_PDF'),1,1,0,0,0,'','','','','',$route);
 }

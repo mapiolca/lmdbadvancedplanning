@@ -10,6 +10,7 @@ require_once __DIR__.'/../core/modules/modLmdbAdvancedPlanning.class.php';
 if (!$user->admin || $user->socid || !isModEnabled('lmdbadvancedplanning')) accessforbidden();
 $langs->loadLangs(array('admin', 'projects', 'lmdbadvancedplanning@lmdbadvancedplanning'));
 $url = dol_buildpath('/lmdbadvancedplanning/admin/setup.php', 1);
+require __DIR__.'/route_models.inc.php';
 $module = new modLmdbAdvancedPlanning($db);
 $values = LmdbProjectWorkflowConfig::values();
 if (GETPOST('action', 'aZ09') === 'setwindow') {
@@ -41,12 +42,30 @@ if (GETPOST('action','aZ09') === 'setroutecap') {
 	exit;
 }
 $tab = GETPOST('tab', 'alpha');
-if (!in_array($tab, array('about', 'compatibility'), true)) $tab = 'settings';
+if (!in_array($tab, array('about', 'compatibility','depots'), true)) $tab = 'settings';
+if ($tab === 'depots') require __DIR__.'/depots.inc.php';
 llxHeader('', $module->name);
 print load_fiche_titre($module->name, '<a href="'.DOL_URL_ROOT.'/admin/modules.php?search_keyword=lmdbadvancedplanning">'.$langs->trans('BackToModuleList').'</a>', 'project');
-$head = array(array($url, $langs->trans('Settings'), 'settings'), array($url.'?tab=compatibility', $langs->trans('Compatibility'), 'compatibility'), array($url.'?tab=about', $langs->trans('About'), 'about'));
+$head = array(array($url, $langs->trans('Settings'), 'settings'), array($url.'?tab=depots',$langs->trans('LmdbDepots'),'depots'), array($url.'?tab=compatibility', $langs->trans('Compatibility'), 'compatibility'), array($url.'?tab=about', $langs->trans('About'), 'about'));
 print dol_get_fiche_head($head, $tab, $module->name, -1, 'project');
-if ($tab === 'settings') {
+if ($tab === 'depots') {
+	require __DIR__.'/depots.tpl.php';
+} elseif ($tab === 'settings') {
+	print load_fiche_titre($langs->trans('DocumentModules'),'','');
+	print '<div class="div-table-responsive-no-min"><table class="noborder centpercent"><tr class="liste_titre"><td>'.$langs->trans('Name').'</td><td>'.$langs->trans('Description').'</td>';
+	print '<td class="center width60">'.$langs->trans('Status').'</td><td class="center width60">'.$langs->trans('Default').'</td></tr>';
+	print '<tr class="liste_titre"><td colspan="4">'.$langs->trans('LmdbRoutes').'</td></tr>';
+	print '<tr class="oddeven"><td>tournee</td><td>'.$langs->trans('LmdbRoutePDF').'</td>';
+	foreach (array('active'=>$active,'default'=>$default) as $key=>$enabled) {
+		print '<td class="center">';
+		if ($key === 'active' || $active) {
+			$op = $key === 'active' ? ($enabled ? 'disablepdf' : 'activatepdf') : ($enabled ? 'unsetpdf' : 'defaultpdf');
+			print '<form method="post" action="'.$url.'"><input type="hidden" name="token" value="'.newToken().'">';
+			print '<button class="buttonlink" name="action" value="'.$op.'">'.img_picto($langs->trans($enabled ? 'Enabled' : 'Disabled'),$enabled ? 'switch_on' : 'switch_off').'</button></form>';
+		}
+		print '</td>';
+	}
+	print '</tr></table></div>';
 	$form = new Form($db);
 	print '<form method="post" action="'.$url.'"><input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="setroutecap">';
 	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('LmdbRoutes').'</th><th class="right">'.$langs->trans('Value').'</th></tr>';

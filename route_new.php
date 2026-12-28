@@ -27,7 +27,12 @@ if (!$validDate) {
 	$when = dol_now();
 }
 $date = dol_print_date($when, '%Y-%m-%d');
-$depot = trim((string) GETPOST('depot','alphanohtml',2));
+require_once DOL_DOCUMENT_ROOT.'/core/lib/company.lib.php';
+require_once __DIR__.'/class/routedepots.class.php';
+$depots = LmdbRouteDepots::choices($db,$entity,$mysoc);
+$choice = $post ? GETPOST('depot','alphanohtml',2) : (string) array_key_first($depots);
+$depot = is_string($choice) ? ($depots[$choice] ?? '') : '';
+if ($depot === '') setEventMessages($langs->trans('LmdbInvalidDepot'),null,'errors');
 $team = GETPOST('team','array:int',2) ?: array();
 $selected = GETPOST('projects','array:int',2) ?: array();
 $people = (new LmdbRouteAvailability($db,$user,$entity))->candidates();
@@ -48,7 +53,7 @@ if ($post && $validDate && GETPOST('createDraft','alpha',2)) {
 		if ($depot === '' || strlen($depot)>180 || !$route->validateField($route->fields,'label',$depot)
 			|| count($selected)>32 || array_diff($selected,array_keys($options)) || array_diff($team,array_keys($people))) throw new InvalidArgumentException();
 		$day = array('version'=>1,'entity'=>$entity,'timezone'=>date_default_timezone_get(),'date'=>$date,'mode'=>'balanced',
-			'weights'=>array(40,40,20),'depot'=>$depot,'start'=>'08:00','end'=>'17:00','breaks'=>array(array('12:00','13:00')),
+			'weights'=>array(40,40,20),'depot'=>$depot,'depotId'=>(int) $choice,'start'=>'08:00','end'=>'17:00','breaks'=>array(array('12:00','13:00')),
 			'tolerance'=>0,'source'=>'manual','staff'=>array(),'jobs'=>array(),'matrix'=>array('D'=>array()),'alternatives'=>array());
 		foreach (array_values(array_unique($team)) as $i=>$uid) {
 			$day['staff'][] = array('id'=>'T'.$i,'user'=>(int) $uid,'name'=>$people[$uid],'free'=>array(array('08:00','17:00')),'busy'=>array());
@@ -85,7 +90,7 @@ print '<form method="post" name="newroute" action="'.dol_buildpath('/lmdbadvance
 print dol_get_fiche_head();
 print '<table class="border centpercent"><tr><td class="titlefield fieldrequired">'.$langs->trans('Date').'</td><td>';
 print $form->selectDate($when,'rd',0,0,0,'newroute').' <button class="button small" formnovalidate>'.$langs->trans('LmdbRefresh').'</button></td></tr>';
-print '<tr><td class="fieldrequired"><label for="depot">'.$langs->trans('LmdbRoute_depot').'</label></td><td><input class="minwidth300" id="depot" name="depot" required maxlength="180" value="'.dol_escape_htmltag($depot).'"></td></tr>';
+print '<tr><td class="fieldrequired"><label for="depot">'.$langs->trans('LmdbRoute_depot').'</label></td><td>'.Form::selectarray('depot',$depots,$choice,0,0,0,'required',0,0,0,'','minwidth300').'</td></tr>';
 print '<tr><td>'.$langs->trans('LmdbRoute_team').'</td><td>'.Form::multiselectarray('team',$people,$team,0,0,'minwidth300',0,0,'',0,'',1).'</td></tr>';
 print '<tr><td>'.$langs->trans('LmdbEligible').' ('.count($options).')</td><td>';
 print Form::multiselectarray('projects',$options,array_intersect($selected,array_keys($options)),0,0,'minwidth300',0,0,'',0,'',1);

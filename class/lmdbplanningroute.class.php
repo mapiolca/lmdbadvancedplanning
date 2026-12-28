@@ -111,6 +111,11 @@ class LmdbPlanningRoute extends CommonObject
 					.' AND status=0 AND fk_user_creat='.(int) $user->id.' FOR UPDATE');
 				if (!$res || !($row = $db->fetch_object($res)) || (int) $row->revision !== $expected) throw new RuntimeException('conflict');
 				$old = $this->loadDraft((int) $this->id, $user, $entity, $people);
+				// Keep the departure snapshot with the travel times it was calculated for.
+				if (isset($old['depotId'])) {
+					if ($data['depot'] !== $old['depot']) throw new RuntimeException('depot');
+					$data['depotId'] = $old['depotId'];
+				} else unset($data['depotId']);
 				foreach ($old['jobs'] as $job) $existing[$job['id']] = $job['projectId'] ?? null;
 				$this->oldcopy = clone $this;
 			} elseif ($expected !== 0) {

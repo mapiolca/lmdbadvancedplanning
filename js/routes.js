@@ -88,6 +88,7 @@
                 }
             } else input.type = kind;
             input.setAttribute('aria-label',label);
+            if (obj===day && key==='depot' && cfg.draft?.depotId != null) input.readOnly = true;
             input.value = obj[key] ?? '';
             if (options && input.selectedIndex < 0) input.selectedIndex = 0;
             if (kind === 'number') { input.min = 0; input.step = 'any'; }

@@ -81,3 +81,9 @@ Pour chaque projet ouvert déjà commencé ou sans début, additionner les charg
 Le brouillon conserve les hypothèses saisies, y compris les adresses et durées initiales, avec des liens distincts vers projets et utilisateurs. Les calendriers et résultats sont recalculés. Enregistrer explicitement toute modification. Un conflit de révision impose de recharger la fiche. Aucune réservation ni intervention créée.
 
 Les onglets Notes, Fichiers joints et Événements/Agenda utilisent les composants Dolibarr. Recharger le module pour migrer les notes et activer le contrôle documentaire par propriétaire.
+
+### Dépôts et fiche de tournée
+
+Dans les réglages, Dépôts permet de créer un établissement natif même sans GRH et de choisir les établissements ouverts utilisés par entité. Sans sélection, la nouvelle tournée utilise Société ou organisation. Le brouillon conserve le point de départ avec sa matrice de trajets. Les anciens départs libres restent modifiables.
+
+Recharger le module pour initialiser le modèle tournee. Le PDF recalcule la première proposition du dernier brouillon enregistré avec les disponibilités courantes. La miniature nécessite la conversion PDF native du serveur.

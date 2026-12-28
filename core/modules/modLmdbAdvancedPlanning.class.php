@@ -24,6 +24,7 @@ class modLmdbAdvancedPlanning extends DolibarrModules
         $this->langfiles = array('lmdbadvancedplanning@lmdbadvancedplanning');
         $this->module_parts = array(
             'triggers' => 1,
+            'models' => 1,
             'hooks' => array('data' => array('main', 'document', 'viewimage', 'projectcard', 'propalcard', 'tasklist', 'projecttasklist', 'projecttaskscard'), 'entity' => '0'),
             'moduleforexternal' => 1,
         );
@@ -106,6 +107,12 @@ class modLmdbAdvancedPlanning extends DolibarrModules
 
 		global $conf;
 		require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
+		$pdfKey = 'LMDBADVANCEDPLANNING_ROUTE_ADDON_PDF';
+		if (getDolGlobalString($pdfKey,'__absent__') === '__absent__') {
+			require_once __DIR__.'/lmdbadvancedplanning/modules_lmdbplanningroute.php';
+			if (!isset(ModelePDFLmdbPlanningRoute::liste_modeles($this->db)['tournee']) && addDocumentModel('tournee','lmdbplanningroute') <= 0) return -1;
+			if (dolibarr_set_const($this->db,$pdfKey,'tournee','chaine',0,'',(int) $conf->entity) <= 0) return -1;
+		}
 		require_once __DIR__.'/../../class/projectworkflowconfig.class.php';
 		foreach (LmdbProjectWorkflowConfig::OPTIONS as $key => $default) {
 			$name = 'LMDBADVANCEDPLANNING_'.$key;

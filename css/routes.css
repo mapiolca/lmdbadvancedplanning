@@ -2,8 +2,6 @@
 #lmdb-routes .lr-group { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; margin:.35rem 0; }
 #lmdb-routes .lr-top { margin-bottom:.65rem; }
 #lmdb-routes .lr-top > span { margin-right:auto; }
-#lmdb-routes .button { min-width:0; margin:0; padding:.28rem .48rem; font-size:.9em; text-transform:none; }
-#lmdb-routes .button:disabled { opacity:.4; cursor:default; }
 #lmdb-routes .lr-nowrap { white-space:nowrap; }
 #lmdb-routes label { display:inline-flex; flex-direction:column; gap:2px; font-size:.92em; }
 #lmdb-routes input, #lmdb-routes select { box-sizing:border-box; font-size:1em; color:#222; background:white; min-height:28px; max-width:15rem; }
@@ -25,7 +23,6 @@
 #lmdb-routes .lr-route table { min-width:52rem; }
 #lmdb-routes .lr-route td { vertical-align:middle; }
 #lmdb-routes .lr-route small { font-size:.9em; }
-#lmdb-routes .lr-route .button { padding:.23rem .34rem; }
 #lmdb-routes .lr-route tr > :is(:nth-child(3),:nth-child(4),:nth-child(6),:nth-child(7)),
 #lmdb-routes input[type=number] { text-align:right; }
 #lmdb-routes .lr-compare .badge + .badge { margin-left:.25em; }
