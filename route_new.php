@@ -72,7 +72,7 @@ if ($post && $validDate && GETPOST('createDraft','alpha',2)) {
 			$day['jobs'][] = array('id'=>$key,'projectId'=>(int) $pid,'name'=>dol_trunc($p['label'],44),
 				'place'=>$place ? dol_trunc(str_replace(array(chr(10),chr(13)), ' ', $place), 60) : null,'duration'=>(int) ceil($p['seconds']/60),'due'=>$p['due'],
 				'status'=>$p['due'] && $p['due']>$date ? 'upcoming' : 'due','windows'=>array(array('08:00','17:00')),
-				'services'=>array(array('name'=>$project->ref,'staff'=>$p['staff'],'weather'=>'unknown')));
+				'services'=>array(array('name'=>$project->ref,'staff'=>$p['staff'],'weather'=>isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read') ? 'forecast' : 'unknown')));
 		}
 		new LmdbDailyRoute($day,$entity);
 		$route->storeDraft($user,$entity,$day,$people,0);

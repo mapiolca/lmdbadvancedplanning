@@ -209,3 +209,5 @@ html.lmdb-lock-scroll, html.lmdb-lock-scroll body { overflow: hidden; }
 
 #lmdb-grid tr[hidden] { display: none; }
 #lmdb-grid .lmdb-fold { float: left; background: transparent; border: 0; color: inherit; padding: 0 .45em 0 0; min-width: 0; cursor: pointer; font: inherit; }
+
+#lmdb-grid .lmdb-project td[data-forecast] { text-align: center; padding: 0; }

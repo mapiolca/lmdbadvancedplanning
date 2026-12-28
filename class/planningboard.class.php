@@ -222,6 +222,28 @@ class LmdbPlanningBoard
 		}
 	}
 
+	/** Resolve only tasks visible in this board, including the personal filter. */
+	public function weather(array $ids): array
+	{
+		$user = $this->user;
+		if ($user->socid || !isModEnabled('lmdbweather') || !$user->hasRight('lmdbweather','forecast','read')) {
+			throw new RuntimeException('Weather',403);
+		}
+		require_once __DIR__.'/siteweather.class.php';
+		$service = new LmdbSiteWeather($this->db,$user,$this->entity);
+		$zone = new DateTimeZone(date_default_timezone_get());
+		$today = new DateTimeImmutable('today',$zone);
+		$results = [];
+		foreach ($this->taskRows($ids) as $task) {
+			$id = $task['project'];
+			if (isset($results[$id])) continue;
+			$f = $service->forecast(['projectId'=>$id],$today->getTimestamp(),$today->modify('+7 days')->getTimestamp());
+			$results[$id] = ['source'=>$f['source'] ?? '', 'days'=>LmdbSiteWeather::days($f,$zone),
+				'reason'=>($f['reason'] ?? '') === 'noLocation' ? 'noLocation' : 'noForecast'];
+		}
+		return $results;
+	}
+
     public function snapshot(string $first, string $last): array
     {
         $tasks = $this->taskRows();

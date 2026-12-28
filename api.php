@@ -26,7 +26,14 @@ try {
     $board = new LmdbPlanningBoard($db, $user, (int) $conf->entity, GETPOSTINT('id'), '', GETPOST('mode', 'aZ09') === 'mine');
     $result = array('token' => newToken());
     $op = GETPOST('op', 'aZ09');
-    if (in_array($op, ['agencyread', 'agencywrite'], true)) {
+	if ($op === 'weather') {
+		if ($method !== 'POST' || GETPOST('op','aZ09',2) !== 'weather') throw new RuntimeException('Weather',400);
+		$ids = json_decode((string) GETPOST('tasks','none',2),true,3);
+		if (!is_array($ids) || !$ids || count($ids)>3 || array_filter($ids,static fn($id)=>!is_int($id) || $id<=0)) {
+			throw new RuntimeException('Weather',400);
+		}
+		$result['weather'] = $board->weather(array_values($ids));
+	} elseif (in_array($op, ['agencyread', 'agencywrite'], true)) {
         $langs->loadLangs(['projects', 'lmdbadvancedplanning@lmdbadvancedplanning']);
         if ($method !== 'POST' || GETPOST('op', 'aZ09', 2) !== $op) throw new RuntimeException($langs->trans('LmdbAgencyInvalid'), 400);
         $minutes = null;

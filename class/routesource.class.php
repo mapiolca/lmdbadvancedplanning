@@ -45,7 +45,7 @@ final class LmdbRouteMatrixV1
 /** Known subsequent dates only. A suggestion never schedules or moves anything. */
 final class LmdbRouteReportsV1
 {
-	public static function suggest(array $day, array $future, array $ids): array
+	public static function suggest(array $day, array $future, array $ids, ?LmdbSiteWeather $weather = null): array
 	{
 		$reports = [];
 		$start = new DateTimeImmutable($day['date'],new DateTimeZone($day['timezone']));
@@ -62,12 +62,13 @@ final class LmdbRouteReportsV1
 				$job['windows'] = $slots['windows'][$id];
 				$job['services'] = $job['services'] ?? [];
 				foreach ($job['services'] as $index=>$service) {
-					if (($service['weather'] ?? '') === 'indoor') continue;
+					if (in_array($service['weather'] ?? '', ['indoor','forecast'],true)) continue;
 					$condition = $slots['weather'][$id][$index] ?? 'unknown';
 					$job['services'][$index]['weather'] = $condition === 'indoor' ? 'unknown' : $condition;
 				}
 				$next['jobs'] = [$job];
-				$r = (new LmdbDailyRoute($next,$day['entity']))->simulate([$id]);
+				new LmdbDailyRoute($next,$day['entity']);
+				$r = (new LmdbDailyRoute($next,$day['entity'],6000,$weather ? $weather->prepare($next) : []))->simulate([$id]);
 				if (!isset($r['error']) && !$r['unknown']) $reports[$id] = ['date'=>$date,'at'=>$r['stops'][0]['begin'],'return'=>$r['return'],'team'=>$r['team']];
 			}
 		}

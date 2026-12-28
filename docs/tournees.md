@@ -29,10 +29,18 @@ Pondérations balanced 40/40/20, travel 70/20/10, due 20/70/10, custom via weigh
 
 ## Sources et vérifications
 
-PowerPlantPV PR 75 (2b47c50) documente les estimations sans API consommable. Saisir une durée validée. LMDBZoning (898fbeb) propose LmdbZoningRouter::calculate par paire de coordonnées avec fournisseur distant. Pas de matrice prête à lire pour ces lieux manuels. ClimatePlant et LMDBWeather non accessibles lors de l’inspection. NotifHub (825e1a8) expose push, sans flux météo relié ici. Aucune surveillance, notification ni météo réelle activée.
+PowerPlantPV PR 75 (2b47c50) documente les estimations sans API consommable. Saisir une durée validée. LMDBZoning (898fbeb) propose LmdbZoningRouter::calculate par paire de coordonnées avec fournisseur distant. Pas de matrice prête à lire pour ces lieux manuels. ClimatePlant non accessible lors de l’inspection. NotifHub (825e1a8) expose push, sans flux météo relié ici. Aucune surveillance ni notification proactive activée.
 
 Exécuter php test/routes.php et php test/availability.php (doublures de l’adaptateur). Dans Dolibarr vérifier les trois retours, le verrou de 10 h 15, les exclusions, la sélection Agenda et la navigation du planning. Cible PHP 7.4 du descripteur conservée, Dolibarr 20 à 25. Les tests isolés ne valident pas ces six installations.
 
 Pour une installation locale avec base de recette, utiliser `php test/dolibarr.php ID` avec un utilisateur interne de l’entité courante autorisé à lire le planning et son calendrier. Le code de sortie 2 indique un argument ou environnement absent, 3 à 5 un prérequis utilisateur manquant et 6 à 7 un échec du scénario.
 
 Le test local `python3 test/access.py` exécute les points d’entrée sous deux arborescences avec un environnement PHP simulé. Il vérifie les refus de droits, de jeton, d’entité et de calendrier ainsi que le calcul autorisé. Il ne valide pas les sessions ni le contrôle CSRF du serveur distant.
+
+## Prévisions locales
+
+Le mode forecast de chaque prestation utilise LMDB Weather (API PHP V1, droit forecast/read). Les anciens choix manuels sont conservés. Les coordonnées explicites en degrés décimaux priment. Sinon le site PROJECTADD ou, à défaut, le tiers du projet est résolu via LMDB Zoning dans l’entité courante. Une adresse modifiée ne réutilise pas les coordonnées du site précédent. Seuls les comptes autorisés peuvent déclencher le géocodage externe.
+
+Le serveur charge les prévisions avant la recherche. Pour chaque proposition, il contrôle les heures UTC recoupant la visite entière, fin exclue. Les prestations intérieures sont exemptées. Les seuils facultatifs rain (mm sur une heure), wind et gust (km/h) déclenchent un avertissement (risk) ou une exclusion (blocked par défaut) au dépassement strict. Zéro est valide. Un orage prévu bloque la visite. Sans seuil, seul l’orage est bloquant. Une heure ou une mesure requise absente rend le critère inconnu sans masquer un danger. Le code OMM décrit la prévision, sans garantie de sécurité. Les alertes sont regroupées par prestation. Aucun déplacement automatique.
+
+La grille demande les projets visibles par groupes de trois. Sur sept jours à partir d’aujourd’hui, le pictogramme indique le phénomène le plus marqué et la température maximale des créneaux disponibles entre 8 h et 18 h (heure du serveur). Survol pour les détails. Les cellules sans données restent vides. Cache navigateur de 30 minutes et cache partagé LMDB Weather par entité et coordonnées. Les données proviennent de [Météo-France via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) ou de [MET Norway](https://api.met.no/) sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

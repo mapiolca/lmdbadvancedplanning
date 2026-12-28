@@ -104,4 +104,24 @@ foreach ($routes as $route) {
 }
 $future['2026-12-22']['weather']=['A'=>['indoor']];
 verifyRoute(!LmdbRouteReportsV1::suggest($d,$future,['A']),'outdoor stays outdoor');
+require_once __DIR__.'/../class/siteweather.class.php';
+$x=$d;
+$x['jobs']=[$d['jobs'][0]];
+$x['jobs'][0]['services']=[['name'=>'Roof','weather'=>'forecast','rain'=>0,'effect'=>'risk'],['name'=>'Inside','weather'=>'indoor']];
+$t=strtotime('2026-12-21 08:00 Europe/Paris');
+$h=['time'=>$t,'weatherCode'=>0,'precipitationMm'=>0,'temperatureC'=>0];
+$f=['A'=>['source'=>'fixture','hours'=>[$t=>$h,$t+3600=>['time'=>$t+3600,'weatherCode'=>61,'precipitationMm'=>2]]]];
+$run=static fn($x,$f)=>(new LmdbDailyRoute($x,1,6000,$f))->solve();
+$r=$run($x,$f)['routes'][0];
+verifyRoute(!$r['unknown'] && $r['stops'][0]['risk']===100 && $r['stops'][0]['weather'][1][1]==='indoor','risk on second hour, indoor unaffected');
+$x['jobs'][0]['services'][0]['effect']='blocked';
+verifyRoute($run($x,$f)['failure']['excludedWeather']['A'][0][1]==='blocked','block rain');
+$x['jobs'][0]['duration']=50;
+verifyRoute($run($x,$f)['routes'][0]['stops'][0]['risk']===0,'zero valid and exclusive end');
+$x['forecasts']=$f;
+verifyRoute($run($x,[])['routes'][0]['unknown'],'ignore posted forecasts');
+$f['A']['hours'][$t]['thunder']=true;
+verifyRoute((new LmdbDailyRoute($x,1,6000,$f))->simulate(['A'])['error']==='weather','storm in manual order');
+$days=LmdbSiteWeather::days($f['A'],new DateTimeZone('Europe/Paris'));
+verifyRoute($days['2026-12-21']['kind']===8 && $days['2026-12-21']['temperatureC']===[0],'planning storm and zero');
 echo "$count tests OK\n";

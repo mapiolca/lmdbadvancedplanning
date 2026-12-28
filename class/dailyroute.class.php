@@ -61,14 +61,21 @@ final class LmdbDailyRoute
 		return $out;
 	}
 
-	/** @param array<string,mixed> $data V1, see docs/tournees.md */
-	public function __construct(array $data, int $entity, int $limit = 6000)
+	/** @var array<string,array<int,array<string,mixed>>> */
+	private array $rules = [];
+	private array $forecasts;
+	private DateTimeImmutable $midnight;
+
+	/** Forecasts are provided by the server, never by the submitted scenario. */
+	public function __construct(array $data, int $entity, int $limit = 6000, array $forecasts = [])
 	{
 		self::check(($data['version'] ?? null) === 1 && $entity > 0 && ($data['entity'] ?? null) === $entity, 'entity');
 		$this->limit = self::number($limit, 'limit', 1, 20000);
 		$date = self::date($data['date'] ?? null);
 		$zone = new DateTimeZone(self::text($data['timezone'] ?? null, 'timezone'));
 		$today = new DateTimeImmutable($date, $zone);
+		$this->midnight = $today;
+		$this->forecasts = $forecasts;
 		$start = self::clock($data['start'] ?? null);
 		$end = self::clock($data['end'] ?? null);
 		$tolerance = self::number($data['tolerance'] ?? 0, 'tolerance');
@@ -136,6 +143,10 @@ final class LmdbDailyRoute
 			$package = self::id($row['package'] ?? $id);
 			$included = $row['included'] ?? false;
 			self::check(is_bool($included), 'included');
+			foreach (['latitude'=>90,'longitude'=>180] as $axis=>$bound) {
+				$v = $row[$axis] ?? null;
+				self::check($v === null || ((is_int($v) || is_float($v)) && is_finite($v) && abs($v) <= $bound),'coordinates');
+			}
 			$services = $row['services'] ?? [];
 			self::check(is_array($services) && count($services) <= 24, 'services');
 			$required = 1;
@@ -149,7 +160,15 @@ final class LmdbDailyRoute
 				$count = self::number($service['staff'] ?? 1, 'staff', 1, PHP_INT_MAX);
 				$required = max($required,$count);
 				$condition = $service['weather'] ?? 'unknown';
-				self::check(in_array($condition,['unknown','safe','risk','blocked','indoor'],true), 'weather');
+				self::check(in_array($condition,['unknown','safe','risk','blocked','indoor','forecast'],true), 'weather');
+				if ($condition === 'forecast') {
+					self::check(in_array($service['effect'] ?? 'blocked',['blocked','risk'],true),'weather');
+					foreach (['rain','wind','gust'] as $metric) {
+						$v = $service[$metric] ?? null;
+						self::check($v === null || ((is_int($v) || is_float($v)) && is_finite($v) && $v>=0 && $v<=1000),'weather');
+					}
+					$this->rules[$id][count($weather)] = $service;
+				}
 				$unknown = $unknown || $condition === 'unknown';
 				$blocked = $blocked || $condition === 'blocked';
 				$risk = max($risk, $condition === 'risk' ? 100 : 0);
@@ -203,6 +222,42 @@ final class LmdbDailyRoute
 		return $team;
 	}
 
+	/** Assess each outdoor service over every UTC hour intersecting the visit. */
+	private function assess(array &$job, int $begin): bool
+	{
+		$id = $job['id'];
+		if (!isset($this->rules[$id])) return true;
+		$forecast = $this->forecasts[$id] ?? [];
+		$start = $this->midnight->setTime(intdiv($begin,60),$begin%60)->getTimestamp();
+		$end = $start + 60*$job['duration'];
+		$blocked = false;
+		foreach ($this->rules[$id] as $index=>$rule) {
+			$peak = [];
+			$missing = $storm = $exceeded = false;
+			for ($t = $start-$start%3600; $t<$end; $t+=3600) {
+				$h = $forecast['hours'][$t] ?? [];
+				if (!isset($h['thunder']) && !isset($h['weatherCode'])) $missing = true;
+				if (($h['thunder'] ?? null) === true || in_array($h['weatherCode'] ?? null,[95,96,99],true)) $storm = true;
+				foreach (['rain'=>'precipitationMm','wind'=>'windKmh','gust'=>'gustKmh'] as $metric=>$key) {
+					if (!isset($h[$key])) {
+						if (isset($rule[$metric])) $missing = true;
+						continue;
+					}
+					$peak[$metric] = max($peak[$metric] ?? 0,$h[$key]);
+					if (isset($rule[$metric]) && $h[$key]>$rule[$metric]) $exceeded = true;
+				}
+			}
+			$status = $storm ? 'blocked' : ($exceeded ? ($rule['effect'] ?? 'blocked') : ($missing ? 'unknown' : 'safe'));
+			$blocked = $blocked || $status === 'blocked';
+			$job['unknown'] = $job['unknown'] || $missing;
+			if ($status === 'risk') $job['risk'] = 100;
+			$source = $forecast['source'] ?? '';
+			$reason = ($forecast['reason'] ?? '') === 'noLocation' ? 'noLocation' : ($source ? 'unknownWeather' : 'noForecast');
+			$job['weather'][$index] = [$job['weather'][$index][0],$status,compact('peak','storm','missing','source','reason')];
+		}
+		return !$blocked;
+	}
+
 	/** @param list<string> $order */
 	public function simulate(array $order): array
 	{
@@ -236,7 +291,8 @@ final class LmdbDailyRoute
 			}
 			if ($begin === null) return ['error'=>$j['lock'] === null ? 'window' : 'lock','id'=>$id,'arrival'=>$arrive,'fixed'=>$j['lock']];
 			$time = $begin+$j['duration'];
-			$stops[] = compact('id','drive','leave','arrive','begin','time');
+			if (!$this->assess($j,$begin)) return ['error'=>'weather','id'=>$id,'alerts'=>$j['weather'],'begin'=>$begin];
+			$stops[] = compact('id','drive','leave','arrive','begin','time') + ['weather'=>$j['weather'],'risk'=>$j['risk']];
 			$travel += $drive;
 			$site += $j['duration'];
 			$size = max($size,$j['required']);
@@ -287,6 +343,7 @@ final class LmdbDailyRoute
 	private function explain(array $route): array
 	{
 		$excluded = [];
+		$excludedWeather = isset($route['alerts']) ? [$route['id']=>$route['alerts']] : [];
 		$order = $route['order'] ?? [];
 		foreach ($this->jobs as $id=>$job) {
 			if (in_array($id,$order,true)) continue;
@@ -301,13 +358,15 @@ final class LmdbDailyRoute
 						$errors = [];
 						break;
 					}
+					if (isset($check['alerts']) && $check['id'] === $id) $excludedWeather[$id] = $check['alerts'];
 					$errors[] = $check['error'];
 				}
+				if (!$errors) unset($excludedWeather[$id]);
 				$reason = $errors ? implode(',',array_unique($errors)) : 'priority';
 			}
 			$excluded[$id] = $reason;
 		}
-		return $route+['excluded'=>$excluded];
+		return $route+compact('excluded','excludedWeather');
 	}
 
 	/** Beam of feasible insertions with deterministic local swaps and reversals. */

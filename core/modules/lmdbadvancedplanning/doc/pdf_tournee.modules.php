@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/../modules_lmdbplanningroute.php';
 require_once __DIR__.'/../../../../class/routesource.class.php';
+require_once __DIR__.'/../../../../class/siteweather.class.php';
 require_once __DIR__.'/../../../../class/routeavailability.class.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
 
@@ -22,7 +23,8 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 		$data = $object->loadDraft((int) $object->id,$user,$entity,$people);
 		$day = (new LmdbManualRouteV1($data,$entity,date_default_timezone_get()))->day();
 		$day['staff'] = $availability->apply($day['staff'],$day['date'],$people);
-		$result = (new LmdbDailyRoute($day,$entity))->solve($data['order'] ?? null);
+		$siteWeather = new LmdbSiteWeather($this->db,$user,$entity);
+		$result = (new LmdbDailyRoute($day,$entity,6000,$siteWeather->prepare($day)))->solve($data['order'] ?? null);
 		$route = $result['routes'][0] ?? null;
 		if (!$route || !$route['stops']) return -1;
 
@@ -71,7 +73,13 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 			$job = $result['jobs'][$stop['id']];
 			$line(($i+1).'. '.$clock($stop['begin']).' – '.$clock($stop['time']).'   '.$job['name'],true);
 			$line($job['place'].' · '.$tr('arrival').' '.$clock($stop['arrive']));
-			if (!$hidedetails) foreach ($job['weather'] as [$service,$condition]) $line($service.' · '.$tr($condition));
+			if (!$hidedetails) foreach ($stop['weather'] as $entry) {
+				$text = $entry[0].' · '.$tr($entry[1]);
+				if (!empty($entry[2]['storm'])) $text .= ' · '.$tr('storm');
+				if (!empty($entry[2]['missing'])) $text .= ' · '.$tr($entry[2]['reason']);
+				if (!empty($entry[2]['source'])) $text .= ' · '.$entry[2]['source'].' (CC BY 4.0)';
+				$line($text);
+			}
 		}
 		$line($tr('returnDrive').' '.$clock($route['back']),true);
 		foreach ($route['excluded'] as $id=>$reason) $line($tr('excluded').' · '.$result['jobs'][$id]['name']);

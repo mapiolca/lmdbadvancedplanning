@@ -40,6 +40,10 @@ llxHeader('', $langs->trans('LmdbPlanning'), '', '', 0, 0,
     array('/lmdbadvancedplanning/css/planning.css?v='.filemtime(__DIR__.'/css/planning.css')));
 ?>
 <section class="lmdb-planning" id="lmdb-planning"
+    data-weather="<?php if (!$user->socid && isModEnabled('lmdbweather') && isModEnabled('lmdbzoning') && $user->hasRight('lmdbweather','forecast','read') && $user->hasRight('lmdbzoning','lmdbzoning','read')) {
+		echo dol_escape_htmltag(json_encode(array_map(static fn($key)=>$langs->transnoentities('LmdbRoute_'.$key),
+			['forecast','temperature','sunny','partly','cloud','fog','rain','snow','storm','wind','gust','noLocation','noForecast','weatherPeriod']),JSON_UNESCAPED_UNICODE));
+	} ?>"
     data-agency="<?php echo dol_escape_htmltag($langs->transnoentities('LmdbAgency')); ?>"
     data-clear="<?php echo dol_escape_htmltag($langs->transnoentities('LmdbAgencyClear')); ?>"
     data-root="<?php echo dol_escape_htmltag(DOL_URL_ROOT); ?>"
@@ -113,6 +117,7 @@ llxHeader('', $langs->trans('LmdbPlanning'), '', '', 0, 0,
     </dialog>
     <noscript>Activez JavaScript pour afficher et modifier le planning.</noscript>
 </section>
+<?php if (isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read')) print '<small class="opacitymedium"><a href="https://open-meteo.com/en/docs/meteofrance-api" target="_blank" rel="noreferrer">Open-Meteo · Météo-France</a> / <a href="https://api.met.no/" target="_blank" rel="noreferrer">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small>'; ?>
 <?php
 llxFooter();
 $db->close();

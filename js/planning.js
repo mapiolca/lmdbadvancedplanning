@@ -368,7 +368,74 @@
             });
         }
 
+        const weather = JSON.parse(board.dataset.weather || 'null');
+        const icons = ['', 'thermometer-half', 'sun', 'cloud-sun', 'cloud', 'smog', 'cloud-rain', 'snowflake', 'bolt'];
+        const forecasts = new Map(), waiting = new Map();
+        let fetching = false;
+        function paintWeather(row, data) {
+            for (const cell of row.querySelectorAll('[data-forecast]')) {
+                const date = cell.dataset.forecast;
+                const day = data.days?.[date];
+                cell.replaceChildren();
+                cell.removeAttribute('aria-label');
+                if (!day) {
+                    cell.title = data.reason === 'noLocation' ? weather[11] : weather[12];
+                    continue;
+                }
+                const icon = el('span', undefined, 'fas fa-' + icons[day.kind]);
+                icon.setAttribute('aria-hidden','true');
+                cell.append(icon);
+                const temps = day.temperatureC || [];
+                const text = [date, weather[13], weather[day.kind]];
+                if (temps.length) {
+                    cell.append(' ' + Math.round(Math.max(...temps)) + '°');
+                    text.push(numberFormat.format(Math.min(...temps))+' – '+numberFormat.format(Math.max(...temps))+' °C');
+                }
+                if (day.precipitationMm) text.push(weather[6]+' '+numberFormat.format(day.precipitationMm.reduce((a,b)=>a+b,0))+' mm');
+                for (const [k,i] of [['windKmh',9],['gustKmh',10]]) {
+                    if (day[k]) text.push(weather[i]+' '+numberFormat.format(Math.max(...day[k]))+' km/h');
+                }
+                cell.title = [...text, data.source, 'CC BY 4.0'].join(' · ');
+                cell.setAttribute('aria-label',cell.title);
+            }
+        }
+        async function loadWeather() {
+            if (fetching || !waiting.size || busy || dialog.open || document.hidden) return;
+            const batch = [...waiting.entries()].filter(([,row])=>row.isConnected).slice(0,3);
+            if (!batch.length) return;
+            fetching = true;
+            try {
+                const ids = batch.map(([,row])=>Number(row.dataset.weatherTask));
+                const data = await queued(()=>request('weather',{tasks:JSON.stringify(ids)}));
+                for (const [id] of batch) {
+                    const value = data.weather?.[id] || {};
+                    forecasts.set(id,{value,until:Date.now()+1800000});
+                    const row = waiting.get(id);
+                    if (row?.isConnected) paintWeather(row,value);
+                }
+            } catch {
+                for (const [id] of batch) forecasts.set(id,{value:{},until:Date.now()+60000});
+            } finally {
+                for (const [id] of batch) waiting.delete(id);
+                fetching = false;
+                if (waiting.size) setTimeout(loadWeather,300);
+            }
+        }
+        const observer = weather && window.IntersectionObserver ? new IntersectionObserver(entries=>{
+            for (const entry of entries) {
+                const row = entry.target, id = row.dataset.project;
+                if (!row.isConnected) continue;
+                if (!entry.isIntersecting) { waiting.delete(id); continue; }
+                const cached = forecasts.get(id);
+                if (cached?.until > Date.now()) paintWeather(row,cached.value);
+                else waiting.set(id,row);
+            }
+            void loadWeather();
+        },{root:viewport}) : null;
+
         function render() {
+            observer?.disconnect();
+            waiting.clear();
             groups.clear();
             const days = dates();
             const body = el('tbody');
@@ -391,7 +458,18 @@
                         fitGrid();
                     };
                     title.append(planningLink(task.projectHtml, task.projectTitle ? ' · ' + task.projectTitle : '', task.projectLabel));
-                    row.append(title, cell('td', '', 0, 'lmdb-state'), cell('td', '', days.length));
+                    row.append(title, cell('td', '', 0, 'lmdb-state'));
+                    const today = board.dataset.today;
+                    if (observer && days.some(d=>d>=today && d<dayAt(today,7))) {
+                        row.dataset.project = task.project;
+                        row.dataset.weatherTask = task.id;
+                        for (const date of days) {
+                            const forecast = cell('td','',0,'center nowrap');
+                            if (date>=today && date<dayAt(today,7)) forecast.dataset.forecast=date;
+                            row.append(forecast);
+                        }
+                        observer.observe(row);
+                    } else row.append(cell('td','',days.length));
                     body.append(row);
                     project = task.project;
                 }

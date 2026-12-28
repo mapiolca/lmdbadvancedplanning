@@ -77,6 +77,18 @@
         status.setAttribute('role', 'status');
         root.append(editor, status, results);
         const modes = ['balanced', 'travel', 'due', 'custom'];
+        function weatherText(entries) {
+            return entries.map(([service,w,info])=>{
+                const text=[service,t(w)];
+                if (info) {
+                    if (info.storm) text.push(t('storm'));
+                    for (const [k,v] of Object.entries(info.peak)) text.push(t(k)+' '+v+(k==='rain'?' mm/h':' km/h'));
+                    if (info.missing) text.push(t(info.reason));
+                    if (info.source) text.push(info.source+' · CC BY 4.0');
+                }
+                return text.join(' · ');
+            }).join(' / ')||t('unknown');
+        }
         const weather = ['unknown', 'indoor', 'safe', 'risk', 'blocked'];
         let dirty=false;
         if (cfg.write) {
@@ -102,12 +114,16 @@
             input.setAttribute('aria-label',label);
             input.value = obj[key] ?? '';
             if (options && input.selectedIndex < 0) input.selectedIndex = 0;
-            if (kind === 'number') { input.min = 0; input.step = 'any'; }
+            if (kind === 'number') { input.min = key==='latitude' ? -90 : key==='longitude' ? -180 : 0; input.step = 'any'; }
             if (kind === 'text') input.maxLength = 100;
             input.onchange = () => {
                 const v = input.value;
                 obj[key] = v === '' ? null : kind === 'number' ? Number(v) : kind === 'bool' ? v === 'true' : v;
                 if ((obj===day && key==='depot') || (obj.services && key==='place')) {
+                    if (key==='place') {
+                        delete obj.latitude;
+                        delete obj.longitude;
+                    }
                     const id = obj===day ? 'D' : obj.id;
                     for (const [from,line] of Object.entries(day.matrix)) {
                         for (const to of Object.keys(line)) {
@@ -192,15 +208,23 @@
             day.jobs.forEach((job,i)=>{
                 const box = details(jobs,jobTitle(job),open==='V'+job.id);
                 const edit = ()=>drawEditor('V'+job.id);
-                group(box,field(t('name'),job,'name'),field(t('place'),job,'place'),
+                group(box,field(t('name'),job,'name'),field(t('place'),job,'place','text',null,edit),
                     field(t('status'),job,'status','text',{due:t('dueStatus'),urgent:t('urgent'),upcoming:t('upcoming'),ineligible:t('ineligible')}),
                     field(t('dateDue'),job,'due','date'),field(t('fixed'),job,'lock','time'),
                     field(t('minutes'),job,'duration','number'),field(t('prep'),job,'prep','number'),
                     field(t('confidence'),job,'confidence','text',['manual','low','medium','high']),toggle(t('isolated'),job,'isolated'));
                 ranges(box,t('windowTitle'),job.windows,false);
+                if (job.services.some(s=>s.weather==='forecast')) {
+                    group(box,field(t('latitude'),job,'latitude','number'),field(t('longitude'),job,'longitude','number'),
+                        elem('span',t('forecastHint'),'opacitymedium'));
+                }
                 job.services.forEach((s,k)=>{
                     const line = group(box,field(t('service'),s,'name'),field(t('staffMin'),s,'staff','number'),
-                        field(t('serviceTime'),s,'minutes','number'),field(t('weather'),s,'weather','text',weather));
+                        field(t('serviceTime'),s,'minutes','number'),field(t('weather'),s,'weather','text',[...weather,'forecast'],edit));
+                    if (s.weather==='forecast') {
+                        group(box,...['rain','wind','gust'].map(key=>field(t(key)+' '+t('maximum')+(key==='rain'?' mm/h':' km/h'),s,key,'number')),
+                            field(t('effect'),s,'effect','text',['blocked','risk']));
+                    }
                     if (job.services.length>1) line.append(button(t('remove'),()=>{job.services.splice(k,1);edit();schedule();},'trash'));
                 });
                 box.append(button(t('addService'),()=>{job.services.push({name:t('service'),staff:1,weather:'unknown'});edit();schedule();}));
@@ -333,7 +357,7 @@
                 routes.forEach((r,i)=>{
                     const count=elem('span',Object.keys(r.team).length);
                     count.title=Object.values(r.team).join(', ');
-                    const risk=r.order.some(id=>jobs[id].risk>0);
+                    const risk=r.stops.some(stop=>stop.risk>0);
                     const weatherLabel=elem('span');
                     if(risk) weatherLabel.append(elem('span',t('risk'),'badge badge-status1'));
                     if(r.unknown) weatherLabel.append(elem('span',t('unknownWeather'),'badge badge-status0'));
@@ -406,7 +430,7 @@
                         lock.disabled=!s&&j.lock===null;
                         const line=row(actions,name,s?s.drive+' min':'—',s?minute(s.arrive):'—',s?minute(s.begin)+' – '+minute(s.time):'—',
                             time,j.required,j.due?(dateLabel(j.due)+(j.late>0?' · +'+j.late+' '+t('days'):'')):'—',
-                            j.weather.map(([service,w])=>service+' · '+t(w)).join(' / ')||t('unknown'),lock);
+                            weatherText(s?.weather||j.weather),lock);
                         line.dataset.visit=id;
                         line.cells[0].className='linecolmove tdlineupdown center';
                         if (j.lock===null && order.length>1 && window.jQuery?.fn.sortable) {
@@ -429,6 +453,7 @@
                     for (const [id,reason] of Object.entries(r.excluded)) {
                         const j=jobs[id],slot=result.reports[id];
                         const line=group(list,elem('strong',j.name),elem('span',reason.split(',').map(k=>t(k==='weather'?'blocked':k)).join(' / ')));
+                        if (r.excludedWeather?.[id]) line.append(elem('span',weatherText(r.excludedWeather[id]),'warning'));
                         if(slot) {
                             line.append(elem('span',t('suggest')+' '+dateLabel(slot.date)+' '+minute(slot.at)+' → '+minute(slot.return)+' · '+Object.values(slot.team).join(', ')),
                                 button(t('accept'),()=>{
@@ -438,7 +463,7 @@
                                         day.date=slot.date;
                                         day.jobs=day.jobs.filter(job=>job.id===id);
                                         day.jobs[0].windows=[[future.a,future.b]];
-                                        day.jobs[0].services.forEach(s=>{if(s.weather!=='indoor')s.weather=future.weather;});
+                                        day.jobs[0].services.forEach(s=>{if(!['indoor','forecast'].includes(s.weather))s.weather=future.weather;});
                                         day.alternatives=[];manual=null;drawEditor();schedule();
                                     });
                                 }),

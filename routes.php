@@ -8,6 +8,7 @@ if (!isModEnabled('lmdbadvancedplanning') || !isModEnabled('projet') || (int) ($
 	accessforbidden();
 }
 require_once __DIR__.'/class/routesource.class.php';
+require_once __DIR__.'/class/siteweather.class.php';
 require_once __DIR__.'/class/routeavailability.class.php';
 require_once __DIR__.'/class/routedemo.class.php';
 $langs->load('lmdbadvancedplanning@lmdbadvancedplanning');
@@ -44,7 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$fieldPost) {
 		$day = LmdbRouteMatrixV1::prepare($day,$cache,time());
 		$order = $input['order'] ?? null;
 		if ($order !== null && (!is_array($order) || array_values($order)!==$order)) throw new InvalidArgumentException('order');
-		$result = (new LmdbDailyRoute($day,$entity))->solve($order);
+		$siteWeather = new LmdbSiteWeather($db,$user,$entity);
+		$result = (new LmdbDailyRoute($day,$entity,6000,$siteWeather->prepare($day)))->solve($order);
 		$future = $input['future'] ?? [];
 		if (!is_array($future) || count($future)>6) throw new InvalidArgumentException('date');
 		foreach ($future as $date=>$slot) {
@@ -57,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$fieldPost) {
 		foreach ($result['routes'] ?: [$result['failure']] as $route) {
 			$excluded += $route['excluded'];
 		}
-		$result['reports'] = LmdbRouteReportsV1::suggest($day,$future,array_keys($excluded));
+		$result['reports'] = LmdbRouteReportsV1::suggest($day,$future,array_keys($excluded),$siteWeather);
 		foreach ($result['routes'] as &$route) {
 			$route['price'] = $route['amount'] === null ? null : price(price2num($route['amount'],'MT'),0,$langs,1,-1,-1,$conf->currency);
 		}
@@ -257,6 +259,7 @@ if ($id) {
 }
 print '<template id="routeUp">'.img_up('default',0,'imgupforline').'</template><template id="routeDown">'.img_down('default',0,'imgdownforline').'</template>';
 print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
+if (isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read')) print '<small class="opacitymedium"><a href="https://open-meteo.com/en/docs/meteofrance-api" target="_blank" rel="noreferrer">Open-Meteo · Météo-France</a> / <a href="https://api.met.no/" target="_blank" rel="noreferrer">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small>';
 if ($id) {
 	print '<div class="tabsAction">';
 	$action = '';
