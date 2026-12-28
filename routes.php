@@ -24,7 +24,8 @@ if (!in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) {
 	exit;
 }
 $fieldPost = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('action','aZ09',2) === 'setroutefield';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$fieldPost) {
+$watchPost = $_SERVER['REQUEST_METHOD'] === 'POST' && in_array(GETPOST('action','aZ09',2),['watchroute','stopwatch'],true);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$fieldPost && !$watchPost) {
 	header('Content-Type: application/json; charset=utf-8');
 	header('Cache-Control: no-store');
 	$token = GETPOST('token','alpha',2);
@@ -106,8 +107,8 @@ foreach (file(__DIR__.'/langs/en_US/lmdbadvancedplanning.lang', FILE_IGNORE_NEW_
 $strings['add'] = $langs->transnoentities('Add');
 $config = ['demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,'token'=>newToken(),
 	'currency'=>$conf->currency,'leave'=>isModEnabled('holiday')];
-$id = GETPOSTINT('id',$fieldPost ? 2 : 0);
-if ($fieldPost) {
+$id = GETPOSTINT('id',($fieldPost || $watchPost) ? 2 : 0);
+if ($fieldPost || $watchPost) {
 	$token = GETPOST('token','alpha',2);
 	if ($id <= 0 || !is_string($token) || $token === '' || !hash_equals((string) currentToken(),$token)) accessforbidden();
 }
@@ -131,6 +132,32 @@ if ($id) {
 	$config['revision'] = (int) $draft->revision;
 	$config['write'] = $user->hasRight('projet','creer') || $user->hasRight('projet','all','creer');
 	$values = $config['draft'];
+	require_once __DIR__.'/class/routewatch.class.php';
+	$watch = new LmdbRouteWatch($db);
+	$scheduled = $watch->registered($entity);
+	$canForecast = isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read');
+	$ready = $canForecast && $scheduled !== null && LmdbRouteWatch::available();
+	if ($watchPost) {
+		$enable = GETPOST('action','aZ09',2) === 'watchroute';
+		if (!$config['write'] || $scheduled === null || ($enable && !$ready)) accessforbidden();
+		try {
+			$windows = [];
+			if ($enable) {
+				$day = (new LmdbManualRouteV1($values,$entity,$zone))->day();
+				$day['staff'] = $availability->apply($day['staff'],$day['date'],$config['people']);
+				$sites = new LmdbSiteWeather($db,$user,$entity);
+				$result = (new LmdbDailyRoute($day,$entity,6000,$sites->prepare($day)))->solve($values['order'] ?? null);
+				$windows = LmdbRouteWatch::windows($day,$result['routes'][0]['stops'] ?? [],$sites,dol_now());
+			}
+			$watch->configure($draft,$user,GETPOSTINT('revision',2),$windows);
+			setEventMessages($langs->trans('RecordSaved'),null,'mesgs');
+		} catch (Throwable $e) {
+			$key = ['conflict'=>'LmdbRoute_conflict','noLocation'=>'LmdbRoute_noLocation','noWindow'=>'LmdbWatchEmpty'][$e->getMessage()] ?? 'Error';
+			setEventMessages($langs->trans($key),null,'errors');
+		}
+		header('Location: '.dol_buildpath('/lmdbadvancedplanning/routes.php',1).'?id='.$id);
+		exit;
+	}
 	$fields = ['depot'=>'depot','start'=>'departureDate','end'=>'endDate','tolerance'=>'limit','mode'=>'mode'];
 	$choices = ['depot'=>$depots,'tolerance'=>[0=>$langs->trans('LmdbRoute_strict')]];
 	foreach (range(15,240,15) as $minutes) $choices['tolerance'][$minutes] = '+'.$minutes.' min';
@@ -257,6 +284,7 @@ if ($id) {
 	}
 	print load_fiche_titre($langs->trans('LmdbRoutes'),$comparison.'<a href="'.dol_buildpath('/lmdbadvancedplanning/planning.php',1).'">'.$langs->trans('LmdbPlanning').'</a>','project');
 }
+if ($id && $scheduled !== null) require __DIR__.'/lib/routewatch.tpl.php';
 print '<template id="routeUp">'.img_up('default',0,'imgupforline').'</template><template id="routeDown">'.img_down('default',0,'imgdownforline').'</template>';
 print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
 if (isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read')) print '<small class="opacitymedium"><a href="https://open-meteo.com/en/docs/meteofrance-api" target="_blank" rel="noreferrer">Open-Meteo · Météo-France</a> / <a href="https://api.met.no/" target="_blank" rel="noreferrer">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small>';

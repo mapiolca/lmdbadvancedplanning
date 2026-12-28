@@ -46,6 +46,20 @@ final class LmdbSiteWeather
 		return $this->points[$key];
 	}
 
+	/** Coordinates of an authorized, validated visit, for a frozen monitoring window. */
+	public function watchPoint(array $job): ?array
+	{
+		global $conf;
+		$user = $this->user;
+		if ($this->entity < 1 || $this->entity !== (int) $conf->entity || !$user->id || $user->socid
+			|| !isModEnabled('lmdbweather') || !$user->hasRight('lmdbweather','forecast','read')) return null;
+		if (isset($job['latitude'],$job['longitude'])) return ['latitude'=>$job['latitude'],'longitude'=>$job['longitude']];
+		if (!isset($job['latitude']) && !isset($job['longitude']) && is_int($job['projectId'] ?? null)) {
+			return $this->location($job['projectId'],$job['place'] ?? null);
+		}
+		return null;
+	}
+
 	/** @return array<string,mixed> */
 	public function forecast(array $job, int $from, int $to): array
 	{
@@ -58,11 +72,7 @@ final class LmdbSiteWeather
 			$now = dol_now();
 			if ($to <= $now || $from >= $now+30*86400 || !dol_include_once('/lmdbweather/class/lmdbweather.class.php')
 				|| !method_exists('LmdbWeather','getForecast') || !LmdbWeather::capabilities()['Forecast']) return $missing;
-			if (isset($job['latitude'], $job['longitude'])) {
-				$point = $job;
-			} elseif (!isset($job['latitude']) && !isset($job['longitude']) && is_int($job['projectId'] ?? null)) {
-				$point = $this->location($job['projectId'],$job['place'] ?? null);
-			} else $point = null;
+			$point = $this->watchPoint($job);
 			if (!$point) return ['reason'=>'noLocation','hours'=>[]];
 			$key = sprintf('%.4F:%.4F:%d:%d',$point['latitude'],$point['longitude'],$from,$to);
 			if (!isset($this->forecasts[$key])) {

@@ -222,6 +222,29 @@ final class LmdbDailyRoute
 		return $team;
 	}
 
+	/** Shared evaluation for simulation and immutable watch windows. */
+	public static function evaluateWeather(array $rule, array $forecast, int $start, int $end): array
+	{
+		$limits = array_intersect_key($rule,['rain'=>1,'wind'=>1,'gust'=>1]);
+		$peak = [];
+		$missing = $storm = $exceeded = false;
+		for ($t = $start-$start%3600; $t<$end; $t+=3600) {
+			$h = $forecast['hours'][$t] ?? [];
+			if (!isset($h['thunder']) && !isset($h['weatherCode'])) $missing = true;
+			if (($h['thunder'] ?? null) === true || in_array($h['weatherCode'] ?? null,[95,96,99],true)) $storm = true;
+			foreach (['rain'=>'precipitationMm','wind'=>'windKmh','gust'=>'gustKmh'] as $metric=>$key) {
+				if (!isset($h[$key])) {
+					if (isset($rule[$metric])) $missing = true;
+					continue;
+				}
+				$peak[$metric] = max($peak[$metric] ?? 0,$h[$key]);
+				if (isset($rule[$metric]) && $h[$key]>$rule[$metric]) $exceeded = true;
+			}
+		}
+		$status = $storm ? 'blocked' : ($exceeded ? ($rule['effect'] ?? 'blocked') : ($missing ? 'unknown' : 'safe'));
+		return compact('status','peak','limits','storm','missing');
+	}
+
 	/** Assess each outdoor service over every UTC hour intersecting the visit. */
 	private function assess(array &$job, int $begin): bool
 	{
@@ -232,29 +255,15 @@ final class LmdbDailyRoute
 		$end = $start + 60*$job['duration'];
 		$blocked = false;
 		foreach ($this->rules[$id] as $index=>$rule) {
-			$limits = array_intersect_key($rule,['rain'=>1,'wind'=>1,'gust'=>1]);
-			$peak = [];
-			$missing = $storm = $exceeded = false;
-			for ($t = $start-$start%3600; $t<$end; $t+=3600) {
-				$h = $forecast['hours'][$t] ?? [];
-				if (!isset($h['thunder']) && !isset($h['weatherCode'])) $missing = true;
-				if (($h['thunder'] ?? null) === true || in_array($h['weatherCode'] ?? null,[95,96,99],true)) $storm = true;
-				foreach (['rain'=>'precipitationMm','wind'=>'windKmh','gust'=>'gustKmh'] as $metric=>$key) {
-					if (!isset($h[$key])) {
-						if (isset($rule[$metric])) $missing = true;
-						continue;
-					}
-					$peak[$metric] = max($peak[$metric] ?? 0,$h[$key]);
-					if (isset($rule[$metric]) && $h[$key]>$rule[$metric]) $exceeded = true;
-				}
-			}
-			$status = $storm ? 'blocked' : ($exceeded ? ($rule['effect'] ?? 'blocked') : ($missing ? 'unknown' : 'safe'));
+			$details = self::evaluateWeather($rule,$forecast,$start,$end);
+			$status = $details['status'];
+			$missing = $details['missing'];
 			$blocked = $blocked || $status === 'blocked';
 			$job['unknown'] = $job['unknown'] || $missing;
 			if ($status === 'risk') $job['risk'] = 100;
 			$source = $forecast['source'] ?? '';
 			$reason = ($forecast['reason'] ?? '') === 'noLocation' ? 'noLocation' : ($source ? 'unknownWeather' : 'noForecast');
-			$job['weather'][$index] = [$job['weather'][$index][0],$status,compact('peak','limits','storm','missing','source','reason')];
+			$job['weather'][$index] = [$job['weather'][$index][0],$status,$details + compact('source','reason')];
 		}
 		return !$blocked;
 	}

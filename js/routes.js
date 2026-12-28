@@ -211,6 +211,7 @@
             jobs.append(elem('p',t('durationHint')));
             day.jobs.forEach((job,i)=>{
                 const box = details(jobs,jobTitle(job),open==='V'+job.id);
+                box.id='visit-'+job.id;
                 const edit = ()=>drawEditor('V'+job.id);
                 group(box,field(t('name'),job,'name'),field(t('place'),job,'place','text',null,edit),
                     field(t('status'),job,'status','text',{due:t('dueStatus'),urgent:t('urgent'),upcoming:t('upcoming'),ineligible:t('ineligible')}),
@@ -288,6 +289,8 @@
         }
         function schedule(ms = 80) {
             revision++;
+            const watchButton=document.querySelector('#routeWatch button');
+            if (watchButton) watchButton.disabled=true;
             clearTimeout(timer);
             status.classList.remove('error');
             status.textContent=t('loading');
@@ -319,6 +322,8 @@
                     cfg.token=payload.token;
                     const token=document.querySelector('#routefield input[name="token"]');
                     if (token) token.value=payload.token;
+                    const watchToken=document.querySelector('#routeWatch input[name="token"]');
+                    if (watchToken) watchToken.value=payload.token;
                 }
                 if(payload.revision) {
                     cfg.revision=payload.revision;
@@ -327,6 +332,16 @@
                     if(heading && payload.heading) heading.textContent=payload.heading;
                     const form=document.getElementById('routefield');
                     if (form) form.elements.namedItem('revision').value=cfg.revision;
+                    const watch=document.getElementById('routeWatch');
+                    if (watch && current===revision) {
+                        watch.elements.namedItem('revision').value=cfg.revision;
+                        watch.querySelector('button').disabled=false;
+                        if (watch.dataset.active==='1') {
+                            watch.querySelector('button').textContent=t('resumeWatch');
+                            watch.elements.namedItem('action').value='watchroute';
+                            document.getElementById('watchState').textContent=t('watchChanged');
+                        }
+                    }
                     if (data.date!==cfg.draft.date && current===revision) {
                         location.replace(location.pathname+'?id='+cfg.id);
                         return;
@@ -497,7 +512,16 @@
                 else mode.onchange=toggleWeights;
             }
         }
+        function showVisit() {
+            if (!location.hash.startsWith('#visit-')) return;
+            const visit=document.getElementById(location.hash.slice(1));
+            if (!visit) return;
+            visit.parentElement.open=visit.open=true;
+            visit.scrollIntoView({block:'center'});
+        }
         drawEditor();
+        window.addEventListener('hashchange',showVisit);
+        showVisit();
         run(false);
     }
     if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});

@@ -72,6 +72,16 @@ if ($tab === 'depots') {
 	print '<tr class="oddeven"><td>'.$langs->trans('LmdbCap').'</td><td class="right">';
 	$form->select_duration('cap',getDolGlobalInt('LMDBADVANCEDPLANNING_ROUTE_CAP',468)*60,0,'text');
 	print ' <button class="button">'.$langs->trans('Save').'</button></td></tr></table></form>';
+	require_once __DIR__.'/../class/routewatch.class.php';
+	$running = (new LmdbRouteWatch($db))->registered((int) $conf->entity) && LmdbRouteWatch::available();
+	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('LmdbWatchJob').'</th><th class="right">'.$langs->trans('Status').'</th></tr>';
+	print '<tr class="oddeven"><td>'.$langs->trans('LmdbWatchInfo').'</td><td class="right">'.$langs->trans($running?'Enabled':'Disabled').'</td></tr>';
+	foreach (['HUB','MAIL'] as $channel) {
+		print '<tr class="oddeven"><td>'.$langs->trans('LmdbWatch'.$channel).'</td><td class="right">';
+		print ajax_constantonoff('LMDBADVANCEDPLANNING_WATCH_'.$channel,array(),(int) $conf->entity,0,0,1,2,0,1);
+		print '</td></tr>';
+	}
+	print '</table>';
 	print '<p>'.$langs->trans('LmdbInheritance').'</p><div class="div-table-responsive-no-min"><table class="noborder centpercent">';
 	print '<tr class="liste_titre"><th>'.$langs->trans('Projects').'</th><th class="right">'.$langs->trans('Value').'</th></tr>';
 	foreach ($values as $key => $value) {

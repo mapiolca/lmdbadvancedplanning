@@ -22,6 +22,12 @@ class modLmdbAdvancedPlanning extends DolibarrModules
         $this->config_page_url = array('setup.php@lmdbadvancedplanning');
         $this->depends = array('modProjet');
         $this->langfiles = array('lmdbadvancedplanning@lmdbadvancedplanning');
+        $this->cronjobs = [[
+            'label'=>'LmdbWatchJob', 'jobtype'=>'method', 'class'=>'/lmdbadvancedplanning/class/routewatch.class.php',
+            'objectname'=>'LmdbRouteWatch', 'method'=>'run', 'parameters'=>'', 'comment'=>'LmdbWatchInfo',
+            'frequency'=>12, 'unitfrequency'=>3600, 'status'=>0, 'priority'=>55,
+            'test'=>'isModEnabled("lmdbadvancedplanning") && isModEnabled("lmdbweather")',
+        ]];
         $this->module_parts = array(
             'triggers' => 1,
             'models' => 1,
@@ -138,6 +144,12 @@ class modLmdbAdvancedPlanning extends DolibarrModules
         }
 
         return $this->_init(array(), $options);
+    }
+
+    // Keep administrator settings. The scheduler checks module activation.
+    public function delete_cronjobs()
+    {
+        return 0;
     }
 
     public function remove($options = '')

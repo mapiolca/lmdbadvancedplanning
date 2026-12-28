@@ -7,7 +7,7 @@ class LmdbPlanningRoute extends CommonObject
 {
 	public $table_element_line = 'lmdbplanning_route_visit';
 	public $fk_element = 'fk_route';
-	protected $childtables = array('lmdbplanning_route_visit','lmdbplanning_route_link');
+	protected $childtables = array('lmdbplanning_route_visit','lmdbplanning_route_link','lmdbplanning_watch');
 	public $module = 'lmdbadvancedplanning';
 	public $element = 'lmdbplanningroute';
 	public $table_element = 'lmdbplanning_route';

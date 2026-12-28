@@ -89,3 +89,5 @@ Dans les réglages, Dépôts permet de créer un établissement natif même sans
 Recharger le module pour initialiser le modèle tournee. Le PDF recalcule la première proposition du dernier brouillon enregistré avec les disponibilités courantes. La miniature nécessite la conversion PDF native du serveur.
 
 Les visites sont des lignes du brouillon. Les anciennes simulations sont converties à la prochaine sauvegarde. Le rang zéro signifie hors ordre manuel. Un déplacement mémorise le parcours choisi sans réservation. Chaque modification valide est enregistrée automatiquement. L’ouverture reste en lecture seule. En cas de conflit, la fiche signale les modifications non enregistrées. La suppression métier du brouillon emporte ses visites et liaisons.
+
+Pour la surveillance météo facultative, voir [le guide des tournées](docs/tournees.md). Après mise à jour de Weather, réactiver le module et activer le contrôle dans Travaux planifiés.
