@@ -22,7 +22,8 @@ if (!in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) {
 	http_response_code(405);
 	exit;
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+$fieldPost = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('action','aZ09',2) === 'setroutefield';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$fieldPost) {
 	header('Content-Type: application/json; charset=utf-8');
 	header('Cache-Control: no-store');
 	$token = GETPOST('token','alpha',2);
@@ -100,9 +101,14 @@ foreach (file(__DIR__.'/langs/en_US/lmdbadvancedplanning.lang', FILE_IGNORE_NEW_
 	$key = explode('=',$line,2)[0];
 	$strings[substr($key,10)] = $langs->transnoentities($key);
 }
+$strings['add'] = $langs->transnoentities('Add');
 $config = ['demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,'token'=>newToken(),
 	'currency'=>$conf->currency,'leave'=>isModEnabled('holiday')];
-$id = GETPOSTINT('id');
+$id = GETPOSTINT('id',$fieldPost ? 2 : 0);
+if ($fieldPost) {
+	$token = GETPOST('token','alpha',2);
+	if ($id <= 0 || !is_string($token) || $token === '' || !hash_equals((string) currentToken(),$token)) accessforbidden();
+}
 if ($id) {
 	require_once __DIR__.'/class/lmdbplanningroute.class.php';
 	$draft = new LmdbPlanningRoute($db);
@@ -119,10 +125,72 @@ if ($id) {
 		$selectedDepot = -1;
 		$depots = array(-1=>$config['draft']['depot']) + $depots;
 	}
-	$config['depots'] = $depots;
 	$config['id'] = $id;
 	$config['revision'] = (int) $draft->revision;
 	$config['write'] = $user->hasRight('projet','creer') || $user->hasRight('projet','all','creer');
+	$values = $config['draft'];
+	$fields = ['depot'=>'depot','date'=>'date','start'=>'start','end'=>'end','tolerance'=>'limit','mode'=>'mode'];
+	$choices = ['depot'=>$depots,'tolerance'=>[0=>$langs->trans('LmdbRoute_strict')]];
+	foreach (range(15,240,15) as $minutes) $choices['tolerance'][$minutes] = '+'.$minutes.' min';
+	foreach ($modes as $name) $choices['mode'][$name] = $langs->trans('LmdbRoute_'.$name);
+	$edit = $config['write'] ? GETPOST('action','aZ09') : '';
+	if ($fieldPost) {
+		$key = GETPOST('field','aZ09',2);
+		if (!$config['write'] || !is_string($key) || !isset($fields[$key])) accessforbidden();
+		$returnUrl = dol_buildpath('/lmdbadvancedplanning/routes.php',1).'?id='.$id;
+		if (GETPOST('cancel','alphanohtml',2)) {
+			header('Location: '.$returnUrl);
+			exit;
+		}
+		try {
+			$next = $values;
+			if ($key === 'date') {
+				$when = GETPOSTDATE('rd');
+				if (!$when || !checkdate(GETPOSTINT('rdmonth',2),GETPOSTINT('rdday',2),GETPOSTINT('rdyear',2))) throw new InvalidArgumentException('date');
+				$next['date'] = dol_print_date($when,'%Y-%m-%d');
+			} elseif ($key === 'start' || $key === 'end') {
+				$hour = GETPOST('rdhour','alphanohtml',2);
+				$min = GETPOST('rdmin','alphanohtml',2);
+				if (!is_string($hour) || !is_string($min) || !preg_match('/^[0-9]{1,2}$/D',$hour) || !preg_match('/^[0-9]{1,2}$/D',$min)) throw new InvalidArgumentException('hours');
+				$next[$key] = sprintf('%02d:%02d',$hour,$min);
+			} else {
+				$value = GETPOST('route'.$key,'alphanohtml',2);
+				if (!is_string($value) || !isset($choices[$key][$value])) throw new InvalidArgumentException('invalid');
+				if ($key === 'depot') {
+					if ((int) $value !== (int) $selectedDepot) {
+						$next['depotId'] = (int) $value;
+						$next['depot'] = $depots[$value];
+						$next['matrix']['D'] = [];
+						foreach (array_keys($next['matrix']) as $from) unset($next['matrix'][$from]['D']);
+						unset($next['order'],$next['baseline']);
+					}
+				} elseif ($key === 'mode') {
+					$next['mode'] = $value;
+					if ($value === 'custom') {
+						foreach ([0,1,2] as $idx) {
+							$weight = GETPOST('weight'.$idx,'alphanohtml',2);
+							if (!is_string($weight) || !preg_match('/^[0-9]{1,3}$/D',$weight)) throw new InvalidArgumentException('weights');
+							$next['weights'][$idx] = (int) $weight;
+						}
+					}
+				} else {
+					$next['tolerance'] = (int) $value;
+				}
+			}
+			if ($next !== $values) {
+				$next = (new LmdbManualRouteV1($next,$entity,$zone))->day();
+				new LmdbDailyRoute($next,$entity);
+				$draft->storeDraft($user,$entity,$next,$config['people'],GETPOSTINT('revision',2));
+				setEventMessages($langs->trans('RecordSaved'),null,'mesgs');
+			}
+			header('Location: '.$returnUrl);
+			exit;
+		} catch (Throwable $e) {
+			$reason = in_array($e->getMessage(),['conflict','weights','hours','date'],true) ? $e->getMessage() : 'invalid';
+			setEventMessages($langs->trans('LmdbRoute_invalid'),$reason === 'invalid' ? null : [$langs->trans('LmdbRoute_'.$reason)],'errors');
+			$edit = 'editroute'.$key;
+		}
+	}
 }
 llxHeader('', $langs->trans('LmdbRoutes'), '', '', 0, 0,
 	['/lmdbadvancedplanning/js/routes.js?v='.filemtime(__DIR__.'/js/routes.js')],
@@ -133,9 +201,41 @@ if ($id) {
 	$object = $draft;
 	$hookmanager->initHooks(array('lmdbplanningroutecard','globalcard'));
 	lmdbRouteBanner($draft,'card');
-	print '<table class="border centpercent"><tr><td class="titlefield"><label for="routedepot">'.$langs->trans('LmdbRoute_depot').'</label></td><td>';
-	print Form::selectarray('routedepot',$depots,$selectedDepot,0,0,0,'',0,0,(int) !$config['write'],'','minwidth300');
-	print '</td></tr></table>';
+	print '<table class="border centpercent">';
+	foreach ($fields as $key=>$label) {
+		$name = 'route'.$key;
+		$selected = $key === 'depot' ? $selectedDepot : $values[$key];
+		print '<tr><td class="titlefield">'.$form->editfieldkey('LmdbRoute_'.$label,$name,$selected,$draft,$config['write'],'select;').'</td><td class="valuefield">';
+		if ($edit === 'edit'.$name) {
+			print '<form method="post" id="routefield" name="routefield" action="'.dol_buildpath('/lmdbadvancedplanning/routes.php',1).'">';
+			foreach (['action'=>'setroutefield','field'=>$key,'id'=>$id,'token'=>newToken(),'revision'=>$draft->revision] as $param=>$val) {
+				print '<input type="hidden" name="'.$param.'" value="'.dol_escape_htmltag((string) $val).'">';
+			}
+			if ($key === 'date') {
+				print $form->selectDate($draft->route_date,'rd',0,0,0,'routefield');
+			} elseif ($key === 'start' || $key === 'end') {
+				print $form->selectDate(dol_stringtotime($values['date'].' '.$selected,0),'rd',1,1,0,'routefield',0);
+			} else {
+				print Form::selectarray($name,$choices[$key],$selected,0,0,0,'',0,0,0,'',$key === 'depot' ? 'minwidth200 maxwidthonsmartphone' : 'minwidth100');
+				if ($key === 'mode') {
+					foreach (['travel','due','weather'] as $idx=>$weight) {
+						print ' <label class="nowrap">'.$langs->trans('LmdbRoute_'.$weight).' <input type="number" class="width50 right" min="0" max="100" name="weight'.$idx.'" value="'.((int) $values['weights'][$idx]).'">%</label>';
+					}
+				}
+			}
+			print ' <input type="submit" class="smallpaddingimp nomarginbottom button" name="modify" value="'.$langs->trans('Modify').'">';
+			print ' <input type="submit" class="smallpaddingimp nomarginbottom button button-cancel" formnovalidate name="cancel" value="'.$langs->trans('Cancel').'"></form>';
+		} elseif ($key === 'date') {
+			print dol_print_date($draft->route_date,'day');
+		} else {
+			print dol_escape_htmltag((string) ($choices[$key][$selected] ?? $selected));
+			if ($key === 'mode' && $selected === 'custom') {
+				foreach (['travel','due','weather'] as $idx=>$weight) print ' · '.$langs->trans('LmdbRoute_'.$weight).' '.((int) $values['weights'][$idx]).'%';
+			}
+		}
+		print '</td></tr>';
+	}
+	print '</table>';
 	print dol_get_fiche_end();
 } else {
 	$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/list.php',1).'">'.$langs->trans('LmdbRouteList').'</a> · ';

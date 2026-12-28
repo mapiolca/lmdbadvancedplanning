@@ -33,7 +33,7 @@
             return node;
         };
         function button(label, click, icon = '') {
-            const b = elem('button', icon ? '' : label, 'button');
+            const b = elem('button', icon ? '' : label, icon ? 'buttonlink inline-block valignmiddle' : 'button smallpaddingimp nomarginbottom');
             b.type = 'button';
             if (icon) {
                 b.append(elem('span', '', 'fas fa-' + icon));
@@ -84,7 +84,7 @@
                 if (dirty) { event.preventDefault();event.returnValue=''; }
             });
             document.addEventListener('submit',event=>{
-                if (dirty && event.target.querySelector('input[name="action"][value="builddoc"]')) {
+                if (dirty && (event.target.id==='routefield' || event.target.querySelector('input[name="action"][value="builddoc"]'))) {
                     event.preventDefault();
                     status.scrollIntoView({block:'center'});
                 }
@@ -135,7 +135,7 @@
             return node;
         }
         function ranges(parent, label, pairs, optional = true) {
-            const box = elem('div');
+            const box = elem('div',null,'lr-group lr-ranges');
             parent.append(box);
             function draw() {
                 box.replaceChildren();
@@ -143,7 +143,9 @@
                     const line = group(box, field(label,range,0,'time'),field(t('until'),range,1,'time'));
                     if (optional || pairs.length > 1) line.append(button(t('remove'),()=>{pairs.splice(i,1);draw();schedule();},'minus'));
                 });
-                box.append(button('+ '+label,()=>{pairs.push(['13:00','14:00']);draw();schedule();}));
+                const add = button(t('add')+' · '+label,()=>{pairs.push(['13:00','14:00']);draw();schedule();},'plus-circle');
+                if (!pairs.length) add.append(' '+label);
+                (box.lastElementChild || box).append(add);
             }
             draw();
         }
@@ -158,27 +160,33 @@
                 elem('span', t('notice')+' · '+day.timezone),
                 ...(cfg.draft ? [] : [button(t('reset'),()=>confirmReplace(()=>reset(true))), button(t('blank'),()=>confirmReplace(()=>reset(false)))]));
             top.classList.add('lr-top');
-            const controls = group(editor,field(t('date'),day,'date','date'),...(cfg.draft ? [] : [field(t('depot'),day,'depot')]),
-                field(t('start'),day,'start','time'),field(t('end'),day,'end','time'),
-                field(t('limit'),day,'tolerance','number',Object.fromEntries(Array.from({length:17},(_,i)=>[i*15,i ? '+'+i*15+' min' : t('strict')]))),
-                field(t('mode'),day,'mode','text',modes,()=>drawEditor(open)));
-            if (day.mode === 'custom') ['travel','due','weather'].forEach((key,i)=>controls.append(field(t(key)+' %',day.weights,i,'number')));
-            if(cfg.draft) document.getElementById('routeCompute').onclick=()=>{manual=null;schedule(0);};
-            else controls.append(button(t('calculate'),()=>{manual=null;schedule(0);}));
+            if (cfg.draft) {
+                document.getElementById('routeCompute').onclick=()=>{manual=null;schedule(0);};
+            } else {
+                const controls = group(editor,field(t('date'),day,'date','date'),field(t('depot'),day,'depot'),
+                    field(t('start'),day,'start','time'),field(t('end'),day,'end','time'),
+                    field(t('limit'),day,'tolerance','number',Object.fromEntries(Array.from({length:17},(_,i)=>[i*15,i ? '+'+i*15+' min' : t('strict')]))),
+                    field(t('mode'),day,'mode','text',modes,()=>drawEditor(open)));
+                if (day.mode === 'custom') ['travel','due','weather'].forEach((key,i)=>controls.append(field(t(key)+' %',day.weights,i,'number')));
+                controls.append(button(t('calculate'),()=>{manual=null;schedule(0);}));
+            }
             const team = details(editor,t('team')+' ('+day.staff.length+') · '+t('breaks'),open==='team');
             ranges(team,t('breaks'),day.breaks);
             team.append(elem('p',t('calendar')+' '+(cfg.leave ? t('leave') : t('noLeave'))));
             day.staff.forEach((member,i)=>{
                 const line = group(team,field(t('origin'),member,'user','number',{'':t('manual'),...cfg.people},()=>drawEditor('team')));
+                line.classList.add('lr-member');
                 if (!member.user) line.append(field(t('member'),member,'name'));
                 ranges(line,t('free'),member.free,false);
                 ranges(line,t('busy'),member.busy);
                 line.append(button(t('remove'),()=>{day.staff.splice(i,1);drawEditor('team');schedule();},'trash'));
             });
-            team.append(button(t('addStaff'),()=>{
+            const addStaff=button(t('addStaff'),()=>{
                 day.staff.push({id:'T'+seq++,name:t('member')+' '+(day.staff.length+1),free:[[day.start,day.end]],busy:[]});
                 drawEditor('team');schedule();
-            }));
+            },'user-plus');
+            addStaff.append(' '+t('addStaff'));
+            (team.querySelector('.lr-member:last-child') || team).append(addStaff);
             const jobs = details(editor,t('jobs')+' ('+day.jobs.length+')',open==='jobs'||open.startsWith('V'));
             jobs.append(elem('p',t('durationHint')));
             day.jobs.forEach((job,i)=>{
@@ -279,14 +287,21 @@
                 if(save){body.set("action","savedraft");body.set("id",cfg.id);body.set("revision",cfg.revision);}
                 const response=await fetch(location.pathname,{method:'POST',body});
                 const payload=await response.json();
-                if (payload.token) cfg.token=payload.token;
+                if (payload.token) {
+                    cfg.token=payload.token;
+                    const token=document.querySelector('#routefield input[name="token"]');
+                    if (token) token.value=payload.token;
+                }
                 if(payload.revision) {
                     cfg.revision=payload.revision;
                     if(current===revision) dirty=false;
                     const heading=document.getElementById('routeHeading');
                     if(heading && payload.heading) heading.textContent=payload.heading;
-                    if(depot && data.depotId>=0 && depot.value!=='-1') {
-                        depot.querySelector('option[value="-1"]')?.remove();
+                    const form=document.getElementById('routefield');
+                    if (form) form.elements.namedItem('revision').value=cfg.revision;
+                    if (data.date!==cfg.draft.date && current===revision) {
+                        location.replace(location.pathname+'?id='+cfg.id);
+                        return;
                     }
                 }
                 if(current!==revision) return;
@@ -440,24 +455,18 @@
                 target?.focus();
             }
         }
-        const depot=document.getElementById('routedepot');
-        if (depot) {
-            const changeDepot=()=>{
-                const id=Number(depot.value);
-                if (!cfg.depots[id]) return;
-                day.depot=cfg.depots[id];
-                if (id===-1) {
-                    if (cfg.draft.depotId==null) delete day.depotId;
-                    else day.depotId=cfg.draft.depotId;
-                } else day.depotId=id;
-                day.matrix.D={};
-                Object.values(day.matrix).forEach(line=>delete line.D);
-                manual=null;
-                drawEditor('matrix');
-                schedule();
-            };
-            if (window.jQuery) window.jQuery(depot).off('change.lmdbRoute').on('change.lmdbRoute',changeDepot);
-            else depot.onchange=changeDepot;
+        const form=document.getElementById('routefield');
+        if (form) {
+            const mode=form.querySelector('select[name="routemode"]');
+            if (mode) {
+                const toggleWeights=()=>form.querySelectorAll('label').forEach(label=>{
+                    label.hidden=mode.value!=='custom';
+                    label.querySelector('input').disabled=label.hidden;
+                });
+                toggleWeights();
+                if (window.jQuery) window.jQuery(mode).on('change.lmdbRoute',toggleWeights);
+                else mode.onchange=toggleWeights;
+            }
         }
         drawEditor();
         run(false);
