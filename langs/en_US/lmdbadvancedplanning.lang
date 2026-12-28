@@ -285,4 +285,4 @@ LmdbWatchNew=Weather risk detected
 LmdbWatchWorse=Weather risk increased
 LmdbWatchClear=Weather risk cleared
 LmdbWatchSoon=Check the weather before this visit
-LmdbWatchResult=%s checks · %s alerts · %s incomplete forecasts · %s errors
+LmdbWatchResult=Checks %s · Alerts %s · Incomplete forecasts %s · Errors %s

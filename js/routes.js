@@ -512,16 +512,23 @@
                 else mode.onchange=toggleWeights;
             }
         }
-        function showVisit() {
-            if (!location.hash.startsWith('#visit-')) return;
-            const visit=document.getElementById(location.hash.slice(1));
+        function showVisit(hash) {
+            if (!hash.startsWith('#visit-')) return;
+            const visit=document.getElementById(hash.slice(1));
             if (!visit) return;
             visit.parentElement.open=visit.open=true;
             visit.scrollIntoView({block:'center'});
         }
         drawEditor();
-        window.addEventListener('hashchange',showVisit);
-        showVisit();
+        document.querySelectorAll('#watchState a[href^="#visit-"]').forEach(link=>{
+            link.addEventListener('click',event=>{
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                showVisit(link.hash);
+            });
+        });
+        window.addEventListener('hashchange',()=>showVisit(location.hash));
+        showVisit(location.hash);
         run(false);
     }
     if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});

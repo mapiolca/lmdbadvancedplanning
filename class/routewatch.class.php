@@ -87,7 +87,7 @@ final class LmdbRouteWatch
 	}
 
 	/** Missing data cannot clear a known hazard. At most one event per evaluation. */
-	public static function transition(int $now, int $start, array $reading, int $previous, bool $wasUrgent): ?array
+	public static function transition(int $now, int $start, array $reading, int $previous, bool $wasUrgent, bool $wasUncertain): ?array
 	{
 		if ($start <= $now || $start-$now > self::WEEK) return null;
 		$urgent = $start-$now <= self::URGENT;
@@ -97,7 +97,7 @@ final class LmdbRouteWatch
 		$event = null;
 		if ($severity > $previous) $event = $previous ? 'Worse' : 'New';
 		elseif (!$severity && $previous) $event = 'Clear';
-		elseif ($urgent && !$wasUrgent && ($severity || $uncertain)) $event = 'Soon';
+		elseif ($urgent && ((!$wasUrgent && $severity) || ($uncertain && (!$wasUrgent || !$wasUncertain)))) $event = 'Soon';
 		return compact('severity','uncertain','urgent','event');
 	}
 
@@ -134,7 +134,7 @@ final class LmdbRouteWatch
 					$f = $weather->getScheduledForecast((float) $row->latitude,(float) $row->longitude,$start,$end);
 					$f['hours'] = array_column($f['hours'],null,'time');
 					$reading = LmdbDailyRoute::evaluateWeather(json_decode($row->thresholds,true,8,JSON_THROW_ON_ERROR),$f,$start,$end);
-					$state = self::transition($now,$start,$reading,(int) $row->severity,(bool) $row->urgent);
+					$state = self::transition($now,$start,$reading,(int) $row->severity,(bool) $row->urgent,(bool) $row->uncertain);
 					if (!$state) continue;
 					// Compare-and-set after the network call. Never deliver twice or on a stale revision.
 					$set = 'w.checked_at='.$now.',w.severity='.$state['severity'].',w.urgent='.(int) $state['urgent'].',w.uncertain='.(int) $state['uncertain'];

@@ -17,10 +17,13 @@ foreach ([
 	[0,'risk',0,false,null,null],
 	[-1,'blocked',0,false,null,null],
 ] as [$delta,$status,$old,$urgent,$level,$event]) {
-	$result = LmdbRouteWatch::transition($now,$now+$delta,['status'=>$status,'missing'=>$status==='unknown'],$old,$urgent);
+	$result = LmdbRouteWatch::transition($now,$now+$delta,['status'=>$status,'missing'=>$status==='unknown'],$old,$urgent,true);
 	if ([$result['severity'] ?? null,$result['event'] ?? null] !== [$level,$event]) throw new RuntimeException('transition '.$cases);
 	$cases++;
 }
+$gap = LmdbRouteWatch::transition($now,$now+60,['status'=>'unknown','missing'=>true],0,true,false);
+if ($gap['event'] !== 'Soon') throw new RuntimeException('lost forecast inside 48 hours');
+$cases++;
 $forecast = ['hours'=>[$now=>['weatherCode'=>0,'windKmh'=>12]]];
 foreach ([5=>'risk',12=>'safe',15=>'safe'] as $limit=>$expected) {
 	$r = LmdbDailyRoute::evaluateWeather(['wind'=>$limit,'effect'=>'risk'],$forecast,$now,$now+3600);
