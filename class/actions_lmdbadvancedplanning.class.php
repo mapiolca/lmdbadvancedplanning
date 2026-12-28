@@ -64,7 +64,7 @@ class ActionsLmdbAdvancedPlanning extends CommonHookActions
 		$choice = GETPOST('lmdbcontact', 'alphanohtml', 2);
 		$link = GETPOST('lmdblink', 'alphanohtml', 2);
 		try {
-			if (!is_string($choice) || !preg_match('/^(-1|[1-9][0-9]*)$/D', $choice)
+			if (!is_string($choice) || !preg_match('/^(-1|0|[1-9][0-9]*)$/D', $choice)
 				|| !is_string($link) || !ctype_digit($link)) throw new RuntimeException('LmdbSiteError');
 			LmdbProjectSite::save($object, $user, (int) $conf->entity, (int) $link, max(0, (int) $choice));
 			setEventMessages($langs->trans('RecordSaved'), null, 'mesgs');
