@@ -15,6 +15,27 @@ class ActionsLmdbAdvancedPlanning extends CommonHookActions
 		$this->db = $db;
 	}
 
+	/** Core only auto-detects PDF previews for a fixed set of built-in elements. */
+	public function formDolBanner($parameters, &$object, &$action, $hookmanager): int
+	{
+		global $conf;
+		if (!$object instanceof LmdbPlanningRoute || !$object->id || (int) $object->entity !== (int) $conf->entity
+			|| getDolGlobalString('MAIN_DISABLE_PDF_THUMBS') || !is_string($parameters['morehtmlleft'] ?? null)) return 0;
+
+		$ref = dol_sanitizeFileName($object->ref);
+		$file = $object->documentDirectory().'/'.$ref.'.pdf';
+		$thumb = $file.'_preview.png';
+		if (!is_file($file) || !is_file($thumb) || is_link($file) || is_link($thumb) || !filesize($thumb) || filemtime($thumb)<filemtime($file)) return 0;
+
+		// Keep the native photo container and all other contributions to the banner.
+		$picto = img_picto('No photo','object_'.$object->picto);
+		$link = DOL_URL_ROOT.'/document.php?modulepart=lmdbadvancedplanning&amp;attachment=0&amp;file='.rawurlencode($object->element.'/'.$ref.'/'.$ref.'.pdf');
+		$height = empty($conf->dol_optimize_smallscreen) ? 80 : 60;
+		$image = '<a href="'.$link.'"><img class="photo photowithborder" height="'.$height.'" alt="PDF" src="'.$link.'_preview.png&amp;v='.filemtime($thumb).'"></a>';
+		$parameters['morehtmlleft'] = str_replace($picto,$image,$parameters['morehtmlleft']);
+		return 0;
+	}
+
 	public function checkSecureAccess($parameters, &$object, &$action, $hookmanager): int
 	{
 		global $conf, $user;

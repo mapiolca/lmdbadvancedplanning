@@ -25,7 +25,7 @@ class modLmdbAdvancedPlanning extends DolibarrModules
         $this->module_parts = array(
             'triggers' => 1,
             'models' => 1,
-            'hooks' => array('data' => array('main', 'document', 'viewimage', 'projectcard', 'propalcard', 'tasklist', 'projecttasklist', 'projecttaskscard'), 'entity' => '0'),
+            'hooks' => array('data' => array('main', 'lmdbplanningroutecard', 'lmdbplanningroutenote', 'lmdbplanningroutedocument', 'lmdbplanningrouteagenda', 'document', 'viewimage', 'projectcard', 'propalcard', 'tasklist', 'projecttasklist', 'projecttaskscard'), 'entity' => '0'),
             'moduleforexternal' => 1,
         );
         if (!isset($conf->lmdbadvancedplanning)) {

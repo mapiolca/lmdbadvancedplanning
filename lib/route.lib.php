@@ -23,15 +23,7 @@ function lmdbRouteBanner(LmdbPlanningRoute $object, string $tab): void
 	complete_head_from_modules($GLOBALS['conf'],$langs,$object,$head,$h,'lmdbplanningroute@lmdbadvancedplanning');
 	print dol_get_fiche_head($head,$tab,$langs->trans('LmdbRouteCard'),-1,'fa-route');
 	$back = '<a href="'.$url.'list.php">'.$langs->trans('BackToList').'</a>';
-	$ref = dol_sanitizeFileName($object->ref);
-	$file = $object->documentDirectory().'/'.$ref.'.pdf';
-	$thumb = $file.'_preview.png';
-	$left = '';
-	if (!getDolGlobalString('MAIN_DISABLE_PDF_THUMBS') && is_file($file) && is_file($thumb) && !is_link($file) && !is_link($thumb) && filemtime($thumb)>=filemtime($file)) {
-		$link = DOL_URL_ROOT.'/document.php?modulepart=lmdbadvancedplanning&amp;attachment=0&amp;file='.rawurlencode($object->element.'/'.$ref.'/'.$ref.'.pdf');
-		$left = '<div class="floatleft inline-block valignmiddle divphotoref"><div class="photoref"><a href="'.$link.'"><img class="photo photowithborder" height="80" alt="PDF" src="'.$link.'_preview.png&amp;v='.filemtime($thumb).'"></a></div></div>';
-	}
-	dol_banner_tab($object,'id',$back,0,'rowid','ref','<div class="refidno">'.dol_escape_htmltag($object->label).' · '.dol_print_date($object->route_date,'day').'</div>','',0,$left);
+	dol_banner_tab($object,'id',$back,0,'rowid','ref','<div class="refidno">'.dol_escape_htmltag($object->label).' · '.dol_print_date($object->route_date,'day').'</div>');
 	print '<div class="underbanner clearboth"></div>';
 }
 
