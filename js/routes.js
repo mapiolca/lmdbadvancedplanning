@@ -127,6 +127,11 @@
                 anchor.classList.add('classfortooltip');
                 anchor.title=tip.innerHTML;
                 initTooltips(anchor);
+                // Dolibarr's Alt-freeze handler closes every .classfortooltip on
+                // keyup, including Tab and Shift. Keep the initialized native
+                // widget in charge of Escape and blur during keyboard navigation.
+                anchor.addEventListener('focus',()=>anchor.classList.remove('classfortooltip'));
+                anchor.addEventListener('blur',()=>anchor.classList.add('classfortooltip'));
             } else if (window.jQuery?.fn.tooltip && stops.length) {
                 window.jQuery(anchor).tooltip({tooltipClass:'mytooltip',content:()=>tip.innerHTML});
             }
