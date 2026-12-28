@@ -370,33 +370,67 @@
 
         const weather = JSON.parse(board.dataset.weather || 'null');
         const icons = ['', 'thermometer-half', 'sun', 'cloud-sun', 'cloud', 'smog', 'cloud-rain', 'snowflake', 'bolt'];
-        const forecasts = new Map(), waiting = new Map();
+        const forecasts = new Map(), waiting = new Map(), visibleProjects = new Map();
+        const paintedWeather = new WeakMap();
+        // One Ajax response per batch includes the tooltip details. Hover never contacts the provider.
+        function forecastTip(date, day, source) {
+            const tip = el('div');
+            const localDate = new Date(date+'T12:00:00').toLocaleDateString(document.documentElement.lang.replace('_','-') || undefined);
+            tip.append(el('strong',localDate+' · '+weather[day.kind]),el('div',weather[13],'opacitymedium'));
+            const table = el('table',undefined,'noborder centpercent');
+            const header = el('tr',undefined,'liste_titre');
+            for (const title of ['', '°C', weather[6]+' (mm)',weather[9]+' (km/h)',weather[10]+' (km/h)']) {
+                header.append(el('th',title,'right'));
+            }
+            table.append(header);
+            for (const [hour,...values] of day.slots || []) {
+                const tr = el('tr',undefined,'oddeven');
+                tr.append(el('td',hour));
+                for (const value of values) tr.append(el('td',value==null?'—':numberFormat.format(value),'right'));
+                table.append(tr);
+            }
+            tip.append(table,el('small',source+' · CC BY 4.0','opacitymedium'));
+            return tip.innerHTML;
+        }
         let fetching = false;
         function paintWeather(row, data) {
+            if (paintedWeather.get(row) === data) return;
+            paintedWeather.set(row,data);
             for (const cell of row.querySelectorAll('[data-forecast]')) {
                 const date = cell.dataset.forecast;
                 const day = data.days?.[date];
-                cell.replaceChildren();
-                cell.removeAttribute('aria-label');
+                if (window.jQuery) window.jQuery(cell).empty();
+                else cell.replaceChildren();
+                cell.removeAttribute('title');
                 if (!day) {
                     cell.title = data.reason === 'noLocation' ? weather[11] : weather[12];
                     continue;
                 }
                 const icon = el('span', undefined, 'fas fa-' + icons[day.kind]);
                 icon.setAttribute('aria-hidden','true');
-                cell.append(icon);
+                const anchor = el('span',undefined,'nowrap cursorhelp');
+                anchor.tabIndex = 0;
+                anchor.append(icon);
+                cell.append(anchor);
                 const temps = day.temperatureC || [];
                 const text = [date, weather[13], weather[day.kind]];
                 if (temps.length) {
-                    cell.append(' ' + Math.round(Math.max(...temps)) + '°');
+                    anchor.append(' ' + Math.round(Math.max(...temps)) + '°');
                     text.push(numberFormat.format(Math.min(...temps))+' – '+numberFormat.format(Math.max(...temps))+' °C');
                 }
                 if (day.precipitationMm) text.push(weather[6]+' '+numberFormat.format(day.precipitationMm.reduce((a,b)=>a+b,0))+' mm');
                 for (const [k,i] of [['windKmh',9],['gustKmh',10]]) {
                     if (day[k]) text.push(weather[i]+' '+numberFormat.format(Math.max(...day[k]))+' km/h');
                 }
-                cell.title = [...text, data.source, 'CC BY 4.0'].join(' · ');
-                cell.setAttribute('aria-label',cell.title);
+                anchor.title = [...text, data.source, 'CC BY 4.0'].join(' · ');
+                anchor.setAttribute('aria-label',anchor.title);
+                if (typeof initTooltips === 'function') {
+                    anchor.classList.add('classfortooltip');
+                    anchor.title = forecastTip(date,day,data.source);
+                    initTooltips(anchor);
+                } else if (window.jQuery?.fn.tooltip) {
+                    window.jQuery(anchor).tooltip({tooltipClass:'mytooltip',content:()=>forecastTip(date,day,data.source)});
+                }
             }
         }
         async function loadWeather() {
@@ -425,7 +459,8 @@
             for (const entry of entries) {
                 const row = entry.target, id = row.dataset.project;
                 if (!row.isConnected) continue;
-                if (!entry.isIntersecting) { waiting.delete(id); continue; }
+                if (!entry.isIntersecting) { waiting.delete(id); visibleProjects.delete(id); continue; }
+                visibleProjects.set(id,row);
                 const cached = forecasts.get(id);
                 if (cached?.until > Date.now()) paintWeather(row,cached.value);
                 else waiting.set(id,row);
@@ -436,6 +471,7 @@
         function render() {
             observer?.disconnect();
             waiting.clear();
+            visibleProjects.clear();
             groups.clear();
             const days = dates();
             const body = el('tbody');
@@ -468,6 +504,8 @@
                             if (date>=today && date<dayAt(today,7)) forecast.dataset.forecast=date;
                             row.append(forecast);
                         }
+                        const cached = forecasts.get(row.dataset.project);
+                        if (cached?.until > Date.now()) paintWeather(row,cached.value);
                         observer.observe(row);
                     } else row.append(cell('td','',days.length));
                     body.append(row);
@@ -581,7 +619,15 @@
             for (const [id, draft] of drafts) {
                 if (latest.get(id) !== draft.version) conflicts.add(id);
             }
-            if (force || (!document.activeElement?.dataset.workday && (document.activeElement?.tagName !== 'INPUT' || !grid.contains(document.activeElement))) && !invalid.size) {
+            // Presence changes alone must not replace the grid or close a weather tooltip.
+            const unchanged = !force && paintedFrom === period && JSON.stringify(tasks) === JSON.stringify(data.tasks);
+            if (unchanged) {
+                showPresence();
+                for (const [id,row] of visibleProjects) {
+                    if (!(forecasts.get(id)?.until > Date.now())) waiting.set(id,row);
+                }
+                void loadWeather();
+            } else if (force || (!document.activeElement?.dataset.workday && (document.activeElement?.tagName !== 'INPUT' || !grid.contains(document.activeElement))) && !invalid.size) {
                 tasks = data.tasks;
                 render();
             } else {

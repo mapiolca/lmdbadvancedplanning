@@ -109,6 +109,8 @@ final class LmdbSiteWeather
 				$code === 0 => 2,
 				default => 1,
 			};
+			$days[$date]['slots'][] = [$local->format('H:i'), $hour['temperatureC'] ?? null,
+				$hour['precipitationMm'] ?? null, $hour['windKmh'] ?? null, $hour['gustKmh'] ?? null];
 			$days[$date]['kind'] = max($days[$date]['kind'] ?? 0,$kind);
 			foreach (['temperatureC','precipitationMm','windKmh','gustKmh'] as $measure) {
 				if (isset($hour[$measure])) $days[$date][$measure][] = $hour[$measure];

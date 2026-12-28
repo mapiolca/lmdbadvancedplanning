@@ -124,4 +124,18 @@ $f['A']['hours'][$t]['thunder']=true;
 verifyRoute((new LmdbDailyRoute($x,1,6000,$f))->simulate(['A'])['error']==='weather','storm in manual order');
 $days=LmdbSiteWeather::days($f['A'],new DateTimeZone('Europe/Paris'));
 verifyRoute($days['2026-12-21']['kind']===8 && $days['2026-12-21']['temperatureC']===[0],'planning storm and zero');
+$f['A']['hours'][$t]['thunder']=false;
+$x['jobs'][0]['duration']=60;
+$x['jobs'][0]['services'][0]['wind']=0;
+$x['jobs'][0]['services'][0]['effect']='risk';
+$r=$run($x,$f)['routes'][0];
+verifyRoute($r['unknown'] && $r['stops'][0]['risk']===100 && $r['stops'][0]['weather'][0][2]['limits']['rain']===0,'missing wind does not hide rainfall or zero limit');
+$x['jobs'][0]['longitude']=181;
+try {
+	$run($x,$f);
+	verifyRoute(false,'invalid longitude accepted');
+} catch (InvalidArgumentException $e) {
+	verifyRoute($e->getMessage()==='coordinates','longitude range');
+}
+verifyRoute($days['2026-12-21']['slots'] === [['08:00',0,0,null,null],['09:00',null,2,null,null]],'hourly tooltip local time and missing data');
 echo "$count tests OK\n";

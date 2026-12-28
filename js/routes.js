@@ -82,7 +82,11 @@
                 const text=[service,t(w)];
                 if (info) {
                     if (info.storm) text.push(t('storm'));
-                    for (const [k,v] of Object.entries(info.peak)) text.push(t(k)+' '+v+(k==='rain'?' mm/h':' km/h'));
+                    for (const [k,v] of Object.entries(info.peak)) {
+                        const limit=info.limits[k];
+                        const value=v.toLocaleString(locale);
+                        text.push(t(k)+' '+value+(limit!=null && v>limit?' > '+limit.toLocaleString(locale):'')+(k==='rain'?' mm/h':' km/h'));
+                    }
                     if (info.missing) text.push(t(info.reason));
                     if (info.source) text.push(info.source+' · CC BY 4.0');
                 }

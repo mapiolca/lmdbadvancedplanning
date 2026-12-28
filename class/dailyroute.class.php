@@ -232,6 +232,7 @@ final class LmdbDailyRoute
 		$end = $start + 60*$job['duration'];
 		$blocked = false;
 		foreach ($this->rules[$id] as $index=>$rule) {
+			$limits = array_intersect_key($rule,['rain'=>1,'wind'=>1,'gust'=>1]);
 			$peak = [];
 			$missing = $storm = $exceeded = false;
 			for ($t = $start-$start%3600; $t<$end; $t+=3600) {
@@ -253,7 +254,7 @@ final class LmdbDailyRoute
 			if ($status === 'risk') $job['risk'] = 100;
 			$source = $forecast['source'] ?? '';
 			$reason = ($forecast['reason'] ?? '') === 'noLocation' ? 'noLocation' : ($source ? 'unknownWeather' : 'noForecast');
-			$job['weather'][$index] = [$job['weather'][$index][0],$status,compact('peak','storm','missing','source','reason')];
+			$job['weather'][$index] = [$job['weather'][$index][0],$status,compact('peak','limits','storm','missing','source','reason')];
 		}
 		return !$blocked;
 	}
