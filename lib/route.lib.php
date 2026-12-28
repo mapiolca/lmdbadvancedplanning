@@ -1,0 +1,28 @@
+<?php
+require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
+require_once DOL_DOCUMENT_ROOT.'/core/class/html.formfile.class.php';
+require_once DOL_DOCUMENT_ROOT.'/core/class/html.formactions.class.php';
+
+function lmdbRouteBanner(LmdbPlanningRoute $object, string $tab): void
+{
+	global $langs, $user;
+	$langs->loadLangs(array('agenda','other','companies'));
+	$url = dol_buildpath('/lmdbadvancedplanning/',1);
+	$id = '?id='.(int) $object->id;
+	$notes = (int) (trim((string) $object->note_private) !== '') + (int) (trim((string) $object->note_public) !== '');
+	$files = count(dol_dir_list($object->documentDirectory(),'files',0,'','(\.meta|_preview.*\.png)$'));
+	$head = array(
+		array($url.'routes.php'.$id,$langs->trans('LmdbRouteCard'),'card'),
+		array($url.'route_note.php'.$id,$langs->trans('Notes').($notes ? ' <span class="badge">'.$notes.'</span>' : ''),'note'),
+		array($url.'route_document.php'.$id,$langs->trans('Documents').($files ? ' <span class="badge">'.$files.'</span>' : ''),'document'),
+	);
+	if (isModEnabled('agenda') && $user->hasRight('agenda','myactions','read')) {
+		$head[] = array($url.'route_agenda.php'.$id,$langs->trans('Events').'/'.$langs->trans('Agenda'),'agenda');
+	}
+	$h = count($head);
+	complete_head_from_modules($GLOBALS['conf'],$langs,$object,$head,$h,'lmdbplanningroute@lmdbadvancedplanning');
+	print dol_get_fiche_head($head,$tab,$langs->trans('LmdbRouteCard'),-1,'fa-route');
+	$back = '<a href="'.$url.'list.php">'.$langs->trans('BackToList').'</a>';
+	dol_banner_tab($object,'id',$back,0,'rowid','ref','<div class="refidno">'.dol_escape_htmltag($object->label).' · '.dol_print_date($object->route_date,'day').'</div>');
+	print '<div class="underbanner clearboth"></div>';
+}

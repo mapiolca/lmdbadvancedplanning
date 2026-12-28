@@ -15,6 +15,34 @@ class ActionsLmdbAdvancedPlanning extends CommonHookActions
 		$this->db = $db;
 	}
 
+	public function checkSecureAccess($parameters, &$object, &$action, $hookmanager): int
+	{
+		global $conf, $user;
+		if (($parameters['modulepart'] ?? '') !== 'lmdbadvancedplanning') return 0;
+		$actor = $parameters['fuser'] ?? null;
+		$file = $parameters['original_file'] ?? '';
+		$entity = (int) $conf->entity;
+		if (!isModEnabled('lmdbadvancedplanning') || !isModEnabled('projet') || !$actor instanceof User || !$actor->id
+			|| $actor->socid || (int) $actor->id !== (int) $user->id || (int) $parameters['entity'] !== $entity
+			|| (!$actor->hasRight('projet','lire') && !$actor->hasRight('projet','all','lire'))
+			|| !is_string($file) || !is_file($file) || is_link($file)) return 0;
+		require_once __DIR__.'/lmdbplanningroute.class.php';
+		require_once __DIR__.'/routeavailability.class.php';
+		$ref = basename(dirname($file));
+		$res = $this->db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."lmdbplanning_route WHERE entity=".$entity." AND fk_user_creat=".(int) $actor->id." AND ref='".$this->db->escape($ref)."'");
+		if (!$res || !($row = $this->db->fetch_object($res))) return 0;
+		try {
+			$route = new LmdbPlanningRoute($this->db);
+			$route->loadDraft((int) $row->rowid,$actor,$entity,(new LmdbRouteAvailability($this->db,$actor,$entity))->candidates());
+			$dir = $route->documentDirectory();
+			if (dirname($file) !== $dir || realpath(dirname($file)) !== realpath($dir)) return 0;
+		} catch (Throwable $e) {
+			return 0;
+		}
+		$this->results = array('accessallowed'=>1, 'original_file'=>$file);
+		return 1;
+	}
+
     public function addHtmlHeader($parameters, &$object, &$action, $hookmanager): int
     {
         global $user;

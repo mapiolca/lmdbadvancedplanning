@@ -117,23 +117,46 @@ if ($id) {
 llxHeader('', $langs->trans('LmdbRoutes'), '', '', 0, 0,
 	['/lmdbadvancedplanning/js/routes.js?v='.filemtime(__DIR__.'/js/routes.js')],
 	['/lmdbadvancedplanning/css/routes.css?v='.filemtime(__DIR__.'/css/routes.css')]);
-$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/list.php',1).'">'.$langs->trans('LmdbRouteList').'</a> · ';
-if ($user->hasRight('projet','all','lire')) {
-	require_once __DIR__.'/class/planningsnapshot.class.php';
-	try {
-		if (is_readable(LmdbPlanningSnapshot::path($entity))) {
-			$comparison .= '<a href="'.dol_buildpath('/lmdbadvancedplanning/compare.php',1).'">'.$langs->trans('LmdbCompare').'</a> · ';
-		}
-	} catch (RuntimeException $e) {
-		// Optional snapshot storage is not configured for this entity.
-	}
-}
-print load_fiche_titre($langs->trans('LmdbRoutes'),$comparison.'<a href="'.dol_buildpath('/lmdbadvancedplanning/planning.php',1).'">'.$langs->trans('LmdbPlanning').'</a>','project');
 if ($id) {
-	print dol_get_fiche_head(array(array($_SERVER['PHP_SELF'].'?id='.$id,$langs->trans('LmdbRoutes'),'route')),'route','',-1);
-	print '<div class="refid">'.$draft->getNomUrl(1).' '.$draft->getLibStatut(5).'</div>';
+	require_once __DIR__.'/lib/route.lib.php';
+	$form = new Form($db);
+	$object = $draft;
+	$hookmanager->initHooks(array('lmdbplanningroutecard','globalcard'));
+	lmdbRouteBanner($draft,'card');
 	print dol_get_fiche_end();
+	print '<div class="tabsAction">';
+	$action = '';
+	$parameters = array('id'=>$id);
+	$hookmanager->executeHooks('addMoreActionsButtons',$parameters,$object,$action);
+	if ($config['write']) print '<button type="button" class="butAction" id="routeSave">'.$langs->trans('LmdbRoute_saveDraft').'</button>';
+	print '<button type="button" class="butAction" id="routeCompute">'.$langs->trans('LmdbRoute_calculate').'</button></div>';
+} else {
+	$comparison = '<a href="'.dol_buildpath('/lmdbadvancedplanning/list.php',1).'">'.$langs->trans('LmdbRouteList').'</a> · ';
+	if ($user->hasRight('projet','all','lire')) {
+		require_once __DIR__.'/class/planningsnapshot.class.php';
+		try {
+			if (is_readable(LmdbPlanningSnapshot::path($entity))) {
+				$comparison .= '<a href="'.dol_buildpath('/lmdbadvancedplanning/compare.php',1).'">'.$langs->trans('LmdbCompare').'</a> · ';
+			}
+		} catch (RuntimeException $e) {
+			// Optional snapshot storage is not configured for this entity.
+		}
+	}
+	print load_fiche_titre($langs->trans('LmdbRoutes'),$comparison.'<a href="'.dol_buildpath('/lmdbadvancedplanning/planning.php',1).'">'.$langs->trans('LmdbPlanning').'</a>','project');
 }
 print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
+if ($id) {
+	print '<div class="fichecenter"><div class="fichehalfleft">';
+	$formfile = new FormFile($db);
+	$urlsource = dol_buildpath('/lmdbadvancedplanning/route_document.php',1).'?id='.$id;
+	print $formfile->showdocuments($draft->module,$draft->element.'/'.dol_sanitizeFileName($draft->ref),$draft->documentDirectory(),$urlsource,0,0,'',1,0,0,0,0,'','','','','',$draft);
+	$form->showLinkedObjectBlock($draft);
+	print '</div><div class="fichehalfright">';
+	if (isModEnabled('agenda') && $user->hasRight('agenda','myactions','read')) {
+		$formactions = new FormActions($db);
+		$formactions->showactions($draft,$draft->element.'@'.$draft->module,0,1,'listactions',5);
+	}
+	print '</div></div>';
+}
 llxFooter();
 $db->close();

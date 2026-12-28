@@ -145,14 +145,15 @@
             const top = group(editor,elem('strong',demo ? t('demo') : t('manual'),'badge badge-status4'),
                 elem('span', t('notice')+' · '+day.timezone),
                 ...(cfg.draft ? [] : [button(t('reset'),()=>confirmReplace(()=>reset(true))), button(t('blank'),()=>confirmReplace(()=>reset(false)))]));
-            if(cfg.write) top.append(button(t('saveDraft'),()=>{clearTimeout(timer);run(true);}));
+            if(cfg.write) document.getElementById('routeSave').onclick=()=>{clearTimeout(timer);run(true);};
             top.classList.add('lr-top');
             const controls = group(editor,field(t('date'),day,'date','date'),field(t('depot'),day,'depot'),
                 field(t('start'),day,'start','time'),field(t('end'),day,'end','time'),
                 field(t('limit'),day,'tolerance','number',Object.fromEntries(Array.from({length:17},(_,i)=>[i*15,i ? '+'+i*15+' min' : t('strict')]))),
                 field(t('mode'),day,'mode','text',modes,()=>drawEditor(open)));
             if (day.mode === 'custom') ['travel','due','weather'].forEach((key,i)=>controls.append(field(t(key)+' %',day.weights,i,'number')));
-            controls.append(button(t('calculate'),()=>{manual=null;schedule(0);}));
+            if(cfg.draft) document.getElementById('routeCompute').onclick=()=>{manual=null;schedule(0);};
+            else controls.append(button(t('calculate'),()=>{manual=null;schedule(0);}));
             const team = details(editor,t('team')+' ('+day.staff.length+') · '+t('breaks'),open==='team');
             ranges(team,t('breaks'),day.breaks);
             team.append(elem('p',t('calendar')+' '+(cfg.leave ? t('leave') : t('noLeave'))));

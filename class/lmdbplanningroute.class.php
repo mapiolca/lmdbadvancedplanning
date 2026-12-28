@@ -27,6 +27,8 @@ class LmdbPlanningRoute extends CommonObject
 		'status'=>array('type'=>'smallint','label'=>'Status','enabled'=>1,'default'=>0,'notnull'=>1,'position'=>6),
 		'revision'=>array('type'=>'integer','label'=>'Revision','enabled'=>1,'notnull'=>1,'position'=>7),
 		'scenario'=>array('type'=>'mediumtext','label'=>'LmdbRoutes','enabled'=>1,'notnull'=>1,'position'=>8),
+		'note_public'=>array('type'=>'html','label'=>'NotePublic','enabled'=>1,'position'=>12),
+		'note_private'=>array('type'=>'html','label'=>'NotePrivate','enabled'=>1,'position'=>13),
 		'date_creation'=>array('type'=>'datetime','label'=>'DateCreation','enabled'=>1,'position'=>9),
 		'fk_user_creat'=>array('type'=>'integer','label'=>'Author','enabled'=>1,'notnull'=>1,'position'=>10),
 		'fk_user_modif'=>array('type'=>'integer','label'=>'UserModif','enabled'=>1,'position'=>11)
@@ -35,6 +37,19 @@ class LmdbPlanningRoute extends CommonObject
 	public function __construct($db)
 	{
 		$this->db = $db;
+	}
+
+	public function documentDirectory(): string
+	{
+		global $conf;
+		$base = $conf->lmdbadvancedplanning->multidir_output[(int) $this->entity] ?? null;
+		$root = getMultidirOutput($this,$this->module,1);
+		if (!$this->id || !$this->ref || !$base || !is_string($root) || !$root || str_starts_with($root,'error-')
+			|| rtrim($root,'/') !== rtrim($base,'/').'/'.dol_sanitizeFileName($this->ref)) throw new RuntimeException('directory');
+		$dir = rtrim($base,'/').'/'.$this->element;
+		$path = $dir.'/'.dol_sanitizeFileName($this->ref);
+		if (is_link($dir) || is_link($path)) throw new RuntimeException('directory');
+		return $path;
 	}
 
 	public function getNomUrl($withpicto = 0)

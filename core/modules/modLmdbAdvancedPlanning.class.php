@@ -24,7 +24,7 @@ class modLmdbAdvancedPlanning extends DolibarrModules
         $this->langfiles = array('lmdbadvancedplanning@lmdbadvancedplanning');
         $this->module_parts = array(
             'triggers' => 1,
-            'hooks' => array('data' => array('main', 'projectcard', 'propalcard', 'tasklist', 'projecttasklist', 'projecttaskscard'), 'entity' => '0'),
+            'hooks' => array('data' => array('main', 'document', 'viewimage', 'projectcard', 'propalcard', 'tasklist', 'projecttasklist', 'projecttaskscard'), 'entity' => '0'),
             'moduleforexternal' => 1,
         );
         if (!isset($conf->lmdbadvancedplanning)) {
@@ -32,6 +32,7 @@ class modLmdbAdvancedPlanning extends DolibarrModules
             $conf->lmdbadvancedplanning->enabled = 0;
         }
 
+        $this->dirs = array('/lmdbadvancedplanning/lmdbplanningroute');
         $this->menu = array(array(
             'fk_menu' => 'fk_mainmenu=project',
             'type' => 'left',
@@ -84,6 +85,15 @@ class modLmdbAdvancedPlanning extends DolibarrModules
         if ($this->_load_tables('/lmdbadvancedplanning/sql/') < 0) {
             return -1;
         }
+
+		foreach (array('note_public','note_private') as $column) {
+			$table = MAIN_DB_PREFIX.'lmdbplanning_route';
+			$check = $this->db->query("SHOW COLUMNS FROM ".$table." WHERE Field = '".$column."'");
+			if (!$check || (!$this->db->num_rows($check) && !$this->db->query('ALTER TABLE '.$table.' ADD COLUMN '.$column.' text'))) {
+				$this->error = $this->db->lasterror();
+				return -1;
+			}
+		}
 
 		// Shared Dolibarr dictionary. Keep any existing PROJECTADD role and its links.
 		$sql = "INSERT INTO ".MAIN_DB_PREFIX."c_type_contact (element,source,code,libelle,active,position)"

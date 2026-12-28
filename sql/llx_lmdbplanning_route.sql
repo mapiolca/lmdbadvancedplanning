@@ -6,6 +6,8 @@ CREATE TABLE llx_lmdbplanning_route (
  route_date date NOT NULL,
  status smallint DEFAULT 0 NOT NULL,
  revision integer DEFAULT 1 NOT NULL,
+ note_public text,
+ note_private text,
  scenario mediumtext NOT NULL,
  date_creation datetime NOT NULL,
  tms timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
