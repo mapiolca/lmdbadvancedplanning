@@ -35,7 +35,7 @@ class modLmdbAdvancedPlanning extends DolibarrModules
         $this->menu = array(array(
             'fk_menu' => 'fk_mainmenu=project',
             'type' => 'left',
-            'titre' => 'LmdbPlanning',
+            'titre' => 'LmdbPlanningMenu',
             'prefix' => img_picto('', 'fa-calendar-alt', 'class="pictofixedwidth valignmiddle paddingright"'),
             'mainmenu' => 'project',
             'leftmenu' => 'lmdbadvancedplanning',
