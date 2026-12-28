@@ -85,7 +85,7 @@ llxHeader('', $langs->trans('LmdbPlanning'), '', '', 0, 0,
         <span id="lmdb-conflict-message"></span>
         <button type="button" class="button" id="lmdb-reload">Recharger les tâches en conflit</button>
     </div>
-    <div class="lmdb-scroll" tabindex="0" aria-label="Grille journalière">
+    <div class="lmdb-scroll div-table-responsive-no-min" role="region" tabindex="0" aria-label="Grille journalière">
         <table class="lmdb-grid" id="lmdb-grid" aria-label="Planning journalier prévu et réalisé"></table>
     </div>
     <p class="lmdb-help">L’effectif requis est repris les jours ouvrés de la tâche. Une valeur saisie dans une case « Prévu »

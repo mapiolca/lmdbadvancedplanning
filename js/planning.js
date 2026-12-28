@@ -377,7 +377,7 @@
             const tip = el('div');
             const localDate = new Date(date+'T12:00:00').toLocaleDateString(document.documentElement.lang.replace('_','-') || undefined);
             tip.append(el('strong',localDate+' · '+weather[day.kind]),el('div',weather[13],'opacitymedium'));
-            const table = el('table',undefined,'noborder centpercent');
+            const table = el('table',undefined,'nobordernopadding centpercent small');
             const header = el('tr',undefined,'liste_titre');
             for (const title of ['', '°C', weather[6]+' (mm)',weather[9]+' (km/h)',weather[10]+' (km/h)']) {
                 header.append(el('th',title,'right'));

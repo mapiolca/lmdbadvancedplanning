@@ -1,4 +1,7 @@
 .lmdb-planning {
+    /* Keep Dolibarr's table-cell layout independent of the 28-day grid width. */
+    contain: inline-size;
+    min-width: 0;
     --lmdb-border: var(--colorboxstatsborder, #ddd);
     --lmdb-bg: #fff;
     --lmdb-ink: var(--colortext, #333);
@@ -55,7 +58,11 @@
 .lmdb-help { font-size: .8rem; }
 
 .lmdb-scroll {
+    container-type: inline-size;
+    box-sizing: border-box;
     width: 100%;
+    max-width: 100%;
+    overscroll-behavior-x: contain;
     max-height: var(--lmdb-grid-height, 70vh);
     overflow: auto;
     border: 1px solid var(--lmdb-border);
@@ -179,6 +186,11 @@
 .lmdb-grid [data-day]::placeholder { color: var(--lmdb-ink); opacity: .8; }
 .lmdb-grid input:focus-visible { outline: 2px solid var(--lmdb-accent); outline-offset: 0; }
 .lmdb-grid input[aria-invalid="true"] { border-color: #b52b22; }
+
+/* Leave room for dates even when the sidebar takes most of the viewport. */
+@container (max-width: 21rem) {
+    #lmdb-grid th.lmdb-fixed, #lmdb-grid .lmdb-state { position: static; }
+}
 
 @media (max-width: 650px) {
     .lmdb-planning { --lmdb-task-width: 13.25rem; }
