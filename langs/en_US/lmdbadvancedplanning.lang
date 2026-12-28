@@ -242,3 +242,4 @@ LmdbDepots=Depots
 LmdbAddDepot=Create an establishment and use it as a depot
 LmdbInvalidDepot=Check the depot or company address and town. The label and full address must fit within 180 bytes.
 LmdbDepotHelp=Enable the establishments used as depots. With none enabled, new routes start from the address in Company or organisation.
+LmdbRoute_notSaved=Changes not saved

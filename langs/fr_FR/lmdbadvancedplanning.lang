@@ -245,3 +245,4 @@ LmdbDepots=Dépôts
 LmdbAddDepot=Créer un établissement et l’utiliser comme dépôt
 LmdbInvalidDepot=Vérifiez l’adresse et la ville du dépôt ou de la société. Le libellé et l’adresse complète doivent tenir dans 180 octets.
 LmdbDepotHelp=Activez les établissements utilisés comme dépôts. Sans dépôt actif, les nouvelles tournées partent de l’adresse définie dans Société ou organisation.
+LmdbRoute_notSaved=Modifications non enregistrées

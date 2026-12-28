@@ -78,7 +78,18 @@
         root.append(editor, status, results);
         const modes = ['balanced', 'travel', 'due', 'custom'];
         const weather = ['unknown', 'indoor', 'safe', 'risk', 'blocked'];
-        let savedInputs=JSON.stringify(day);
+        let dirty=false;
+        if (cfg.write) {
+            window.addEventListener('beforeunload',event=>{
+                if (dirty) { event.preventDefault();event.returnValue=''; }
+            });
+            document.addEventListener('submit',event=>{
+                if (dirty && event.target.querySelector('input[name="action"][value="builddoc"]')) {
+                    event.preventDefault();
+                    status.scrollIntoView({block:'center'});
+                }
+            },true);
+        }
         const cloneDay = () => clone(day);
         function field(label, obj, key, kind = 'text', options = null, after = null) {
             const wrap = elem('label', label);
@@ -146,7 +157,6 @@
             const top = group(editor,elem('strong',demo ? t('demo') : t('manual'),'badge badge-status4'),
                 elem('span', t('notice')+' · '+day.timezone),
                 ...(cfg.draft ? [] : [button(t('reset'),()=>confirmReplace(()=>reset(true))), button(t('blank'),()=>confirmReplace(()=>reset(false)))]));
-            if(cfg.write) document.getElementById('routeSave').onclick=()=>{clearTimeout(timer);run(true);};
             top.classList.add('lr-top');
             const controls = group(editor,field(t('date'),day,'date','date'),...(cfg.draft ? [] : [field(t('depot'),day,'depot')]),
                 field(t('start'),day,'start','time'),field(t('end'),day,'end','time'),
@@ -225,7 +235,7 @@
                     field(t('weather'),slot,'weather','text',weather),button(t('remove'),()=>{day.alternatives.splice(i,1);drawEditor('reports');schedule();},'trash'));
                 line.append(elem('span',t('confirmFree')),toggle(t('verified'),slot,'verified'));
             });
-            later.append(button(t('addSlot'),()=>{if(day.jobs.length){day.alternatives.push({id:day.jobs[0].id,a:day.start,b:day.end,weather:'unknown',verified:false});drawEditor('reports');}}));
+            later.append(button(t('addSlot'),()=>{if(day.jobs.length){day.alternatives.push({id:day.jobs[0].id,a:day.start,b:day.end,weather:'unknown',verified:false});drawEditor('reports');schedule();}}));
             if ($?.fn.select2) {
                 $(editor).find('select').each(function (index) {
                     this.id='lmdb-route-select-'+index;
@@ -245,7 +255,8 @@
             clearTimeout(timer);
             status.classList.remove('error');
             status.textContent=t('loading');
-            timer=setTimeout(run,ms);
+            dirty=!!cfg.write;
+            timer=setTimeout(()=>run(dirty),ms);
         }
         async function run(save=false) {
             if (pending) {queued=true;saveQueued ||= save;return;}
@@ -253,7 +264,7 @@
             const current=revision;
             try {
                 const data = cloneDay();
-                const sentInputs=JSON.stringify(day);
+
                 data.future={};
                 for(const slot of data.alternatives) {
                     const job=data.jobs.find(j=>j.id===slot.id);
@@ -271,17 +282,21 @@
                 if (payload.token) cfg.token=payload.token;
                 if(payload.revision) {
                     cfg.revision=payload.revision;
-                    savedInputs=sentInputs;
-                    if (data.depot!==cfg.draft.depot && current===revision) { location.reload(); return; }
+                    if(current===revision) dirty=false;
+                    const heading=document.getElementById('routeHeading');
+                    if(heading && payload.heading) heading.textContent=payload.heading;
+                    if(depot && data.depotId>=0 && depot.value!=='-1') {
+                        depot.querySelector('option[value="-1"]')?.remove();
+                    }
                 }
-                if(current!==revision && !payload.error) return;
+                if(current!==revision) return;
                 if(payload.error) throw Error(t('invalid')+' · '+t(payload.error));
                 render(payload.result,payload.loaded);
                 if(payload.revision) status.textContent=t("saved")+" · "+status.textContent;
             } catch(e) {
                 if(current===revision){
                     status.classList.add('error');
-                    status.textContent=e.message.startsWith(t('invalid')) ? e.message : t('connection');
+                    status.textContent=(dirty?t('notSaved')+' · ':'')+(e.message.startsWith(t('invalid')) ? e.message : t('connection'));
                     results.replaceChildren();
                 }
             } finally {
@@ -342,15 +357,7 @@
                 }
                 if(order.length) {
                     const row=table(box,[t('order'),t('visit'),t('travel'),t('arrival'),t('windowTitle'),t('minutes'),t('staffMin'),t('dateDue'),t('weather'),t('fixed')]);
-                    const editOrder=(next,move=false)=>{
-                        manual={order:next,baseline:manual?.baseline??r.return};
-                        schedule(0);
-                        // Never commit unrelated edits when dragging a saved visit.
-                        if (move && cfg.write && savedInputs===JSON.stringify(day)) {
-                            clearTimeout(timer);
-                            run(true);
-                        }
-                    };
+                    const editOrder=next=>{manual={order:next,baseline:manual?.baseline??r.return};schedule(0);};
                     order.forEach((id,pos)=>{
                         const j=jobs[id],s=r.stops?.[pos],job=day.jobs.find(x=>x.id===id);
                         if (!job) return;
@@ -358,7 +365,7 @@
                         for (const delta of [-1,1]) {
                             const target=pos+delta;
                             const move=button(t(delta<0?'up':'down')+' · '+j.name,()=>{
-                                const next=order.slice();[next[pos],next[target]]=[next[target],next[pos]];editOrder(next,true);
+                                const next=order.slice();[next[pos],next[target]]=[next[target],next[pos]];editOrder(next);
                             },delta<0?'arrow-up':'arrow-down');
                             move.className='buttonlink lineupdown';
                             move.replaceChildren(document.getElementById(delta<0?'routeUp':'routeDown').content.cloneNode(true));
@@ -397,7 +404,7 @@
                             update() {
                                 const next=Array.from(this.rows,line=>line.dataset.visit);
                                 window.jQuery(this).sortable('cancel');
-                                if(next.length===order.length && order.every((key,k)=>jobs[key].lock===null||next[k]===key)) editOrder(next,true);
+                                if(next.length===order.length && order.every((key,k)=>jobs[key].lock===null||next[k]===key)) editOrder(next);
                             }
                         });
                     }
@@ -453,7 +460,7 @@
             else depot.onchange=changeDepot;
         }
         drawEditor();
-        schedule(0);
+        run(false);
     }
     if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});
     else start();

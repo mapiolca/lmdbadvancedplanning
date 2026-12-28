@@ -23,7 +23,7 @@ function lmdbRouteBanner(LmdbPlanningRoute $object, string $tab): void
 	complete_head_from_modules($GLOBALS['conf'],$langs,$object,$head,$h,'lmdbplanningroute@lmdbadvancedplanning');
 	print dol_get_fiche_head($head,$tab,$langs->trans('LmdbRouteCard'),-1,'fa-route');
 	$back = '<a href="'.$url.'list.php">'.$langs->trans('BackToList').'</a>';
-	dol_banner_tab($object,'id',$back,0,'rowid','ref','<div class="refidno">'.dol_escape_htmltag($object->label).' · '.dol_print_date($object->route_date,'day').'</div>');
+	dol_banner_tab($object,'id',$back,0,'rowid','ref','<div class="refidno" id="routeHeading">'.dol_escape_htmltag($object->label).' · '.dol_print_date($object->route_date,'day').'</div>');
 	print '<div class="underbanner clearboth"></div>';
 }
 

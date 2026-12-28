@@ -78,6 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			unset($input['future']);
 			$draft->storeDraft($user,$entity,(new LmdbManualRouteV1($input,$entity,$zone))->day(),$allowed,GETPOSTINT('revision',2));
 			$response['revision'] = $draft->revision;
+			$response['heading'] = $draft->label.' · '.dol_print_date($draft->route_date,'day');
 		}
 		$response['result'] = $result;
 		$response['loaded'] = date('H:i:s',$cache['at']);
@@ -157,7 +158,6 @@ if ($id) {
 	$action = '';
 	$parameters = array('id'=>$id);
 	$hookmanager->executeHooks('addMoreActionsButtons',$parameters,$object,$action);
-	if ($config['write']) print '<button type="button" class="butAction" id="routeSave">'.$langs->trans('LmdbRoute_saveDraft').'</button>';
 	print '<button type="button" class="butAction" id="routeCompute">'.$langs->trans('LmdbRoute_calculate').'</button></div>';
 	print '<div class="fichecenter"><div class="fichehalfleft">';
 	lmdbRouteDocuments($draft,$config['write']);
