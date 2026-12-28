@@ -42,6 +42,9 @@ function lmdbRouteDocuments(LmdbPlanningRoute $route, bool $write, string $origi
 	$generate = $write && isset(ModelePDFLmdbPlanningRoute::liste_modeles($db)['tournee']);
 	$url = dol_buildpath('/lmdbadvancedplanning/route_document.php',1).'?id='.(int) $route->id.'&origin='.$origin;
 	if ($generate) print '<div class="opacitymedium">'.$langs->trans('LmdbRoutePDF').'</div>';
+	// The native attachments template already lists files and handles uploads on its tab.
+	if ($origin === 'document' && !$generate) return;
+	$directory = $origin === 'card' ? $route->documentDirectory() : '';
 	$files = new FormFile($db);
-	print $files->showdocuments($route->module.':LmdbPlanningRoute',$route->element.'/'.dol_sanitizeFileName($route->ref),$route->documentDirectory(),$url,(int) $generate,0,getDolGlobalString('LMDBADVANCEDPLANNING_ROUTE_ADDON_PDF'),1,1,0,0,0,'','','','','',$route);
+	print $files->showdocuments($route->module.':LmdbPlanningRoute',$route->element.'/'.dol_sanitizeFileName($route->ref),$directory,$url,(int) $generate,0,getDolGlobalString('LMDBADVANCEDPLANNING_ROUTE_ADDON_PDF'),1,1,0,0,0,'','','','','',$route);
 }
