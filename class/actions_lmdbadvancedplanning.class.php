@@ -45,10 +45,10 @@ class ActionsLmdbAdvancedPlanning extends CommonHookActions
 	public function doActions($parameters, &$object, &$action, $hookmanager): int
 	{
 		global $user, $langs, $conf;
-		if (($parameters['currentcontext'] ?? '') === 'propalcard') {
+		if ($object instanceof Propal && in_array('propalcard', explode(':', $parameters['context'] ?? ''), true)) {
 			return $this->proposalAction($parameters, $object, $action, $hookmanager);
 		}
-		if ($action !== 'lmdbsite' || ($parameters['currentcontext'] ?? '') !== 'projectcard') return 0;
+		if ($action !== 'lmdbsite' || !in_array('projectcard', explode(':', $parameters['context'] ?? ''), true)) return 0;
 		$token = GETPOST('token', 'alpha', 2);
 		if (!$object instanceof Project || $object->id <= 0 || !isModEnabled('lmdbadvancedplanning')
 			|| !isModEnabled('societe') || $user->socid || $_SERVER['REQUEST_METHOD'] !== 'POST'
@@ -80,7 +80,7 @@ class ActionsLmdbAdvancedPlanning extends CommonHookActions
 	{
 		global $user, $langs, $conf, $db;
 		$this->resprints = '';
-		if (($parameters['currentcontext'] ?? '') !== 'projectcard' || !$object instanceof Project
+		if (!in_array('projectcard', explode(':', $parameters['context'] ?? ''), true) || !$object instanceof Project
 			|| $object->id <= 0 || (int) $object->entity !== (int) $conf->entity || $user->socid
 			|| !isModEnabled('lmdbadvancedplanning') || !isModEnabled('societe')
 			|| in_array($action, array('edit', 'presend', 'create', 'update'), true)
