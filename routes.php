@@ -48,12 +48,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$validationPost && !$taskPost && !
 			if ((int) $draft->status !== 0 || (int) $draft->revision !== GETPOSTINT('revision',2)) throw new RuntimeException('conflict');
 			// Limit external calls to a single provider-sized batch per request.
 			$batch = GETPOSTINT('batch',2);
-			$batches = array_chunk($saved['jobs'],11);
+			$batches = LmdbRouteMatrixV1::batches($saved['jobs']);
 			if (!isset($batches[$batch])) throw new InvalidArgumentException('roadScope');
-			$saved['jobs'] = $batches[$batch];
+			$saved['jobs'] = array_column($batches[$batch], 'job');
 			$points = LmdbRouteMatrixV1::locations($saved,new LmdbSiteWeather($db,$user,$entity));
 			$roads = (new LmdbZoningTravelService($db))->matrix($points,$user,true);
-			$response['roads'] = $roads['matrix'];
+			$response['roads'] = LmdbRouteMatrixV1::expand($batches[$batch], $roads['matrix']);
+			$response['moreRoads'] = isset($batches[$batch + 1]);
 			echo json_encode($response,JSON_THROW_ON_ERROR);
 			$db->close();
 			exit;

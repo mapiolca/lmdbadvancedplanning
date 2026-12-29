@@ -555,7 +555,7 @@
                         }
                     }
                     refreshRoads();
-                    if ((batch+1)*11 < day.jobs.length) {
+                    if (payload.moreRoads === true) {
                         pending=false;
                         return await run(false,true,batch+1,roadsChanged || changed);
                     }

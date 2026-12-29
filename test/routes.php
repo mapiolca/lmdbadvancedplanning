@@ -180,4 +180,13 @@ foreach ([[],array_fill(0,12,$saved['jobs'][0])] as $jobs) {
 		verifyRoute($e->getMessage()==='roadScope','Zoning matrix size');
 	}
 }
+$visits = [];
+for ($i=1; $i<=50; $i++) $visits[] = ['id'=>'V'.$i,'projectId'=>42,'place'=>'A'];
+$batches = LmdbRouteMatrixV1::batches($visits);
+verifyRoute(count($batches)===1 && count($batches[0])===1,'50 visits at one site');
+$roads = LmdbRouteMatrixV1::expand($batches[0],['D'=>['V1'=>27],'V1'=>['D'=>32,'V1'=>0]]);
+verifyRoute($roads['V1']['V50']===0 && $roads['D']['V49']===27 && $roads['V48']['D']===32,'cross-batch visits and return');
+verifyRoute(LmdbRouteMatrixV1::expand($batches[0],[])['V2']['V3']===null,'unknown is not zero');
+foreach ($visits as $i=>$visit) $visits[$i]['projectId'] = $i+1;
+verifyRoute(count(LmdbRouteMatrixV1::batches($visits))===5,'distinct project locations remain independent');
 echo "$count tests OK\n";

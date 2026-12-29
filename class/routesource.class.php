@@ -31,6 +31,39 @@ final class LmdbManualRouteV1 implements LmdbRouteSourceV1
 /** Prepared directed matrix cache. Never persisted outside the caller's session. */
 final class LmdbRouteMatrixV1
 {
+	/** Group identical location inputs before applying the Zoning point limit.
+	 * @param list<array<string,mixed>> $jobs
+	 * @return list<array<string,array{job:array<string,mixed>,ids:list<string>}>>
+	 */
+	public static function batches(array $jobs): array
+	{
+		$groups = [];
+		foreach ($jobs as $job) {
+			$key = serialize([$job['projectId'] ?? null, $job['place'] ?? null, $job['latitude'] ?? null, $job['longitude'] ?? null]);
+			$groups[$key] ??= ['job'=>$job, 'ids'=>[]];
+			$groups[$key]['ids'][] = $job['id'];
+		}
+		return array_chunk($groups, 11, true);
+	}
+
+	/** Use the provider's diagonal too: an unresolved site has a null self-trip.
+	 * @param array<string,array{job:array<string,mixed>,ids:list<string>}> $groups
+	 * @param array<string,array<string,int|null>> $matrix
+	 * @return array<string,array<string,int|null>>
+	 */
+	public static function expand(array $groups, array $matrix): array
+	{
+		$representatives = ['D'=>'D'];
+		foreach ($groups as $group) {
+			foreach ($group['ids'] as $id) $representatives[$id] = $group['job']['id'];
+		}
+		$result = [];
+		foreach ($representatives as $from=>$a) {
+			foreach ($representatives as $to=>$b) $result[$from][$to] = $matrix[$a][$b] ?? null;
+		}
+		return $result;
+	}
+
 	/** Only saved, authorized visits are sent to the configured router.
 	 * @param array<string,mixed> $day
 	 * @return array<string,array<string,float|string>>
