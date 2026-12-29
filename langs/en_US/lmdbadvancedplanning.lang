@@ -229,7 +229,7 @@ LmdbRouteList=Route list
 LmdbEligible=Eligible tasks
 LmdbTeamSize=%s people
 LmdbEligibility=%s at or above the limit. %s incomplete. Time on site strictly below %s.
-LmdbRefresh=Refresh projects
+LmdbRefresh=Refresh tasks
 LmdbDraftError=Cannot create draft. Check depot, projects and team.
 LmdbCreateDraft=Create draft
 LmdbRoute_saveDraft=Save draft
@@ -300,3 +300,5 @@ LmdbRoute_roadUnchanged=No duration added. Check addresses and routing availabil
 LmdbRoute_roadScope=Select a depot with an address and 1 to 11 visits.
 
 LmdbTaskUnavailable=Unable to add this task. Check the workload and staffing, then refresh the route.
+LmdbRoute_rules=Services and weather
+LmdbNoTasks=No other eligible tasks.

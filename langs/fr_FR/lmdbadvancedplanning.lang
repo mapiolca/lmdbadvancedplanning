@@ -232,7 +232,7 @@ LmdbRouteList=Liste des tournées
 LmdbEligible=Tâches éligibles
 LmdbTeamSize=%s pers.
 LmdbEligibility=%s tâche(s) au seuil ou au-dessus. %s tâche(s) à compléter (charge et effectif). Durée sur site strictement inférieure à %s.
-LmdbRefresh=Actualiser les projets
+LmdbRefresh=Actualiser les tâches
 LmdbDraftError=Création impossible. Vérifiez le dépôt, les projets et l’équipe.
 LmdbCreateDraft=Créer le brouillon
 LmdbRoute_saveDraft=Enregistrer le brouillon
@@ -303,3 +303,5 @@ LmdbRoute_roadUnchanged=Aucune durée ajoutée. Vérifiez les adresses et la dis
 LmdbRoute_roadScope=Sélectionnez un dépôt avec adresse et de 1 à 11 interventions.
 
 LmdbTaskUnavailable=Ajout impossible. Vérifiez la tâche, sa charge et son effectif, puis actualisez la tournée.
+LmdbRoute_rules=Prestations et météo
+LmdbNoTasks=Aucune autre tâche éligible.

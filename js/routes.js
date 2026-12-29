@@ -298,7 +298,7 @@
             if (!cfg.draft) jobs.append(elem('p',t('durationHint')));
             else jobs.hidden=!day.jobs.length;
             day.jobs.forEach((job,i)=>{
-                const box = details(jobs,jobTitle(job),open==='V'+job.id);
+                const box = details(jobs,jobTitle(job),open==='V'+job.id || open==='VW'+job.id);
                 box.id='visit-'+job.id;
                 const edit = ()=>drawEditor('V'+job.id);
                 if (job.taskId) {
@@ -312,16 +312,18 @@
                     field(t('minutes'),job,'duration','number'),field(t('prep'),job,'prep','number'),
                     field(t('confidence'),job,'confidence','text',['manual','low','medium','high']),toggle(t('isolated'),job,'isolated'));
                 ranges(box,t('windowTitle'),job.windows,false);
+                const rules=job.taskId ? details(box,t('rules')+' ('+job.services.length+')',open==='VW'+job.id) : box;
+                const editRules=job.taskId ? ()=>drawEditor('VW'+job.id) : edit;
                 if (job.services.some(s=>s.weather==='forecast')) {
-                    if (window.lmzAddress) box.append(elem('small',t('limitsHint'),'opacitymedium'));
-                    else group(box,field(t('latitude'),job,'latitude','number'),field(t('longitude'),job,'longitude','number'),
+                    if (window.lmzAddress) rules.append(elem('small',t('limitsHint'),'opacitymedium'));
+                    else group(rules,field(t('latitude'),job,'latitude','number'),field(t('longitude'),job,'longitude','number'),
                         elem('span',t('forecastHint'),'opacitymedium'));
                 }
                 job.services.forEach((s,k)=>{
-                    const line = job.taskId ? group(box,elem('span',s.name+' · '+t('staffMin')+' '+s.staff),field(t('weather'),s,'weather','text',[...weather,'forecast'],edit)) : group(box,field(t('service'),s,'name'),field(t('staffMin'),s,'staff','number'),
-                        field(t('serviceTime'),s,'minutes','number'),field(t('weather'),s,'weather','text',[...weather,'forecast'],edit));
+                    const line = job.taskId ? group(rules,elem('span',s.name+' · '+t('staffMin')+' '+s.staff),field(t('weather'),s,'weather','text',[...weather,'forecast'],editRules)) : group(rules,field(t('service'),s,'name'),field(t('staffMin'),s,'staff','number'),
+                        field(t('serviceTime'),s,'minutes','number'),field(t('weather'),s,'weather','text',[...weather,'forecast'],editRules));
                     if (s.weather==='forecast') {
-                        group(box,...['rain','wind','gust'].map(key=>field(t(key)+' '+t('maximum')+(key==='rain'?' mm/h':' km/h'),s,key,'number')),
+                        group(rules,...['rain','wind','gust'].map(key=>field(t(key)+' '+t('maximum')+(key==='rain'?' mm/h':' km/h'),s,key,'number')),
                             field(t('effect'),s,'effect','text',['blocked','risk']));
                     }
                     if (!job.taskId && job.services.length>1) line.append(button(t('remove'),()=>{job.services.splice(k,1);edit();schedule();},'trash'));
@@ -445,7 +447,19 @@
                 if(payload.revision) {
                     cfg.revision=payload.revision;
                     const taskForm=document.getElementById('routeTask');
-                    if(taskForm) taskForm.elements.namedItem('revision').value=cfg.revision;
+                    if(taskForm) {
+                        taskForm.elements.namedItem('revision').value=cfg.revision;
+                        if(current===revision) {
+                            const select=taskForm.elements.namedItem('taskid');
+                            for(const job of cfg.draft.jobs) {
+                                if(job.taskId && !day.jobs.some(j=>j.taskId===job.taskId) && !Array.from(select.options).some(o=>o.value===String(job.taskId))) {
+                                    select.add(new Option(jobTitle(job),job.taskId));
+                                    taskForm.querySelector('button').disabled=false;
+                                    taskForm.querySelector('small')?.remove();
+                                }
+                            }
+                        }
+                    }
                     if(current===revision) dirty=false;
                     const heading=document.getElementById('routeHeading');
                     if(heading && payload.heading) heading.textContent=payload.heading;

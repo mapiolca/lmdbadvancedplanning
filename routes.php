@@ -162,9 +162,10 @@ if ($id) {
 	require_once __DIR__.'/class/routewatch.class.php';
 	if ($taskPost) {
 		$taskId = GETPOSTINT('taskid',2);
-		if (!$config['write'] || $taskId <= 0) accessforbidden();
+		if (!$config['write']) accessforbidden();
 		require_once __DIR__.'/class/routeprojects.class.php';
 		try {
+			if ($taskId <= 0) throw new InvalidArgumentException('task');
 			$draft->storeDraft($user,$entity,$values,$config['people'],GETPOSTINT('revision',2),$taskId);
 			setEventMessages($langs->trans('RecordSaved'),null,'mesgs');
 		} catch (Throwable $e) {
@@ -363,6 +364,7 @@ if ($id && $config['write'] && !$edit) {
 	print '<table class="noborder centpercent"><tr class="liste_titre"><td colspan="2">'.$langs->trans('LmdbRoute_addJob').'</td></tr><tr class="oddeven"><td>';
 	print '<label for="taskid">'.$langs->trans('Task').'</label> ';
 	print Form::selectarray('taskid',$taskOptions,'',1,0,0,'required',0,0,0,'','minwidth300 maxwidthonsmartphone');
+	if (!$taskOptions) print ' <small class="opacitymedium">'.$langs->trans('LmdbNoTasks').'</small> ';
 	print dolGetButtonTitle($langs->trans('NewTask'),'','fa fa-plus-circle',DOL_URL_ROOT.'/projet/tasks.php?action=create&backtopage='.urlencode($return),'',true);
 	print '</td><td class="right"><button class="button small"'.(!$taskOptions ? ' disabled' : '').'>'.$langs->trans('Add').'</button></td></tr></table></form>';
 }
