@@ -76,6 +76,9 @@
         const editor = elem('div'), status = elem('div', null, 'lr-status'), results = elem('div');
         status.setAttribute('role', 'status');
         root.append(editor, status, results);
+        // Keep the draft line form below all proposals, outside the recalculated results.
+        const lineForm = cfg.draft ? elem('div') : editor;
+        if (cfg.draft) root.append(lineForm);
         const modes = ['balanced', 'travel', 'due', 'custom'];
         function weatherText(entries) {
             return entries.map(([service,w,info])=>{
@@ -257,8 +260,9 @@
         const options = () => Object.fromEntries(day.jobs.map(j=>[j.id,j.name]));
         function drawEditor(open = '') {
             const $ = window.jQuery;
-            if ($?.fn.select2) $(editor).find('select.select2-hidden-accessible').select2('destroy');
+            if ($?.fn.select2) $(editor).add(lineForm).find('select.select2-hidden-accessible').select2('destroy');
             editor.replaceChildren();
+            if (cfg.draft) lineForm.replaceChildren();
             const top = group(editor,elem('strong',demo ? t('demo') : t('manual'),'badge badge-status4'),
                 elem('span', t('notice')+' · '+day.timezone),
                 ...(cfg.draft ? [] : [button(t('reset'),()=>confirmReplace(()=>reset(true))), button(t('blank'),()=>confirmReplace(()=>reset(false)))]));
@@ -290,7 +294,7 @@
             },'user-plus');
             addStaff.append(' '+t('addStaff'));
             (team.querySelector('.lr-member:last-child') || team).append(addStaff);
-            const jobs = details(editor,t('jobs')+' ('+day.jobs.length+')',open==='jobs'||open.startsWith('V'));
+            const jobs = details(lineForm,t('jobs')+' ('+day.jobs.length+')',open==='jobs'||open.startsWith('V'));
             jobs.append(elem('p',t('durationHint')));
             day.jobs.forEach((job,i)=>{
                 const box = details(jobs,jobTitle(job),open==='V'+job.id);
@@ -330,6 +334,7 @@
                 day.jobs.push({id,name:t('visit')+' '+(day.jobs.length+1),place:'',duration:null,status:'due',windows:[[day.start,day.end]],
                     services:[{name:t('service'),staff:1,weather:'unknown'}]});
                 day.matrix[id]={};drawEditor('V'+id);schedule();
+                document.getElementById('visit-'+id)?.querySelector('input')?.select();
             }));
             const roads = details(editor,t('matrix'),open==='matrix');
             refreshRoads = () => {
@@ -369,7 +374,7 @@
             });
             later.append(button(t('addSlot'),()=>{if(day.jobs.length){day.alternatives.push({id:day.jobs[0].id,a:day.start,b:day.end,weather:'unknown',verified:false});drawEditor('reports');schedule();}}));
             if ($?.fn.select2) {
-                $(editor).find('select').each(function (index) {
+                $(editor).add(lineForm).find('select').each(function (index) {
                     this.id='lmdb-route-select-'+index;
                     $(this).select2({width:'11em',minimumResultsForSearch:8});
                 });

@@ -4,6 +4,8 @@ Aucune version publiée.
 
 ## En développement
 
+- Sur le brouillon de tournée, le formulaire des interventions apparaît sous les lignes, avant les actions.
+
 - Le pied de page natif de la tournée reste sur la page du contenu.
 
 - Calcul des trajets manquants depuis le brouillon avec Zoning et conservation des durées saisies.
