@@ -56,13 +56,13 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 		$page = static function () use ($pdf,$font,$outputlangs,$object,$mysoc) {
 			$pdf->AddPage();
 			$pdf->SetFont($font,'B',14);
-			$pdf->MultiCell(182,9,$outputlangs->convToOutputCharset($outputlangs->transnoentities('LmdbRouteCard').' '.$object->ref.' · '.$outputlangs->transnoentities((int) $object->status === 1 ? 'LmdbValidated' : 'Draft').' · '.dol_print_date($object->route_date,'day',false,$outputlangs)));
+			$pdf->MultiCell(182,9,$outputlangs->convToOutputCharset($outputlangs->transnoentities('LmdbRouteCard').' '.$object->ref.' · '.$outputlangs->transnoentities((int) $object->status === 1 ? 'LmdbValidated' : 'Draft').' · '.dol_print_date($object->route_date,'day',false,$outputlangs)),0,'L');
 			$pdf->SetFont($font,'',10);
-			$pdf->MultiCell(182,6,$outputlangs->convToOutputCharset($mysoc->name.' · '.$pdf->getPage()));
+			$pdf->MultiCell(182,6,$outputlangs->convToOutputCharset($mysoc->name.' · '.$pdf->getPage()),0,'L');
 		};
 		$page();
 		$line = static function ($text,$bold=false) use ($pdf,$font,$page,$foot,$outputlangs) {
-			foreach (explode("\n",wordwrap($text,95,"\n")) as $part) {
+			foreach (explode("\n",$text) as $part) {
 				$pdf->SetFont($font,$bold ? 'B' : '',10);
 				$content = $outputlangs->convToOutputCharset($part);
 				if ($pdf->GetY()+max(7,$pdf->getStringHeight(182,$content))>254) {
@@ -70,7 +70,7 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 					$page();
 					$pdf->SetFont($font,$bold ? 'B' : '',10);
 				}
-				$pdf->MultiCell(182,6,$content);
+				$pdf->MultiCell(182,6,$content,0,'L');
 			}
 		};
 		if (!(int) $object->status) $line($tr('notice'));
@@ -117,18 +117,18 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 				LmdbRoutePrintMap::draw($pdf,$font,$top,$points,$paths);
 				$pdf->SetFont($font,'B',9);
 				$pdf->SetXY(120,$top);
-				$pdf->Cell(76,6,$outputlangs->convToOutputCharset($tr('weather').' · '.$tr('start')));
+				$pdf->Cell(76,6,$outputlangs->convToOutputCharset($tr('weather').' · '.$tr('arrival')));
 				$pdf->SetFont($font,'',8);
 				foreach (array_slice($route['stops'],0,10) as $i=>$stop) {
 					$f = $stop['forecast'] ?? [];
 					$label = $tr($conditions[$f['kind'] ?? 1]);
 					$temp = isset($f['temperatureC']) ? round(max($f['temperatureC'])).' °C' : '—';
 					$pdf->SetXY(120,$top+6+5*$i);
-					$pdf->Cell(76,5,$outputlangs->convToOutputCharset(($i+1).'    '.$clock($stop['begin']).'    '.$label.'    '.$temp),0,0,'L',false,'',1);
+					$pdf->Cell(76,5,$outputlangs->convToOutputCharset(($i+1).'    '.$clock($stop['arrive']).'    '.$label.'    '.$temp),0,0,'L',false,'',1);
 				}
 				$pdf->SetXY(120,$top+57);
 				$pdf->SetFont($font,'',7);
-				$pdf->MultiCell(76,4,$outputlangs->convToOutputCharset($tr('mapLegend')."\n".'IGN Admin Express 2018 · Licence ouverte'));
+				$pdf->MultiCell(76,4,$outputlangs->convToOutputCharset($tr('mapLegend')."\n".'IGN Admin Express 2018 · Licence ouverte'),0,'L');
 				$pdf->SetXY(14,$top+69);
 				if ($paths) $credits[] = getDolGlobalString('LMDBZONING_TRAVEL_PROVIDER','ign')==='ign' ? 'IGN' : 'openrouteservice.org · © OpenStreetMap contributors';
 			}
