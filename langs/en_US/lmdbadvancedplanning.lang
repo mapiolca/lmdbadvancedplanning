@@ -310,3 +310,4 @@ LmdbRoute_reviewJobs=Review all visits
 LmdbRoute_removeJob=Remove this visit from the route?
 LmdbRoute_chosen=Selected route
 LmdbRoute_missingRoads=Missing travel times may limit suggestions.
+LmdbRoute_rankReason=Urgent and overdue visits come first, followed by the number of visits, then the score.

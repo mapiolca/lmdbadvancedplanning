@@ -72,33 +72,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$validationPost && !$taskPost && !
 		$day = LmdbRouteMatrixV1::prepare($day,$cache,time());
 		$order = $input['order'] ?? null;
 		if ($order !== null && (!is_array($order) || array_values($order)!==$order)) throw new InvalidArgumentException('order');
-		$siteWeather = new LmdbSiteWeather($db,$user,$entity);
-		$forecasts = $siteWeather->prepare($day);
-		$result = (new LmdbDailyRoute($day,$entity,6000,$forecasts))->solve($order);
-		$future = $input['future'] ?? [];
-		if (!is_array($future) || count($future)>6) throw new InvalidArgumentException('date');
-		foreach ($future as $date=>$slot) {
-			if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date) || !is_array($slot)
-				|| !checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4))
-				|| !is_array($slot['staff'] ?? null) || count($slot['staff'])>80) throw new InvalidArgumentException('date');
-			$future[$date]['staff'] = $availability->apply($slot['staff'],$date,$allowed);
+		// Moving a candidate or editing a line does not request forecasts or solve a route.
+		if (GETPOST('action','aZ09',2) === 'savedraft' && $order === null && GETPOSTINT('prepareOnly',2) === 1 && empty($input['future'])) {
+			$response['prepared'] = true;
+		} else {
+			$siteWeather = new LmdbSiteWeather($db,$user,$entity);
+			$forecasts = $siteWeather->prepare($day);
+			$result = (new LmdbDailyRoute($day,$entity,6000,$forecasts))->solve($order);
+			$future = $input['future'] ?? [];
+			if (!is_array($future) || count($future)>6) throw new InvalidArgumentException('date');
+			foreach ($future as $date=>$slot) {
+				if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date) || !is_array($slot)
+					|| !checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4))
+					|| !is_array($slot['staff'] ?? null) || count($slot['staff'])>80) throw new InvalidArgumentException('date');
+				$future[$date]['staff'] = $availability->apply($slot['staff'],$date,$allowed);
+			}
+			$excluded = [];
+			foreach ($result['routes'] ?: [$result['failure']] as $route) {
+				$excluded += $route['excluded'];
+			}
+			$result['reports'] = LmdbRouteReportsV1::suggest($day,$future,array_keys($excluded),$siteWeather);
+			foreach ($result['routes'] as &$route) {
+				LmdbSiteWeather::attachForecasts($route,$day,$forecasts);
+				$route['price'] = $route['amount'] === null ? null : price(price2num($route['amount'],'MT'),0,$langs,1,-1,-1,$conf->currency);
+			}
+			unset($route);
+			if ($result['limited']) dol_syslog('LmdbDailyRoute bounded search attempts='.$result['attempts'],LOG_INFO);
+			if ($day['mode'] !== $mode) {
+				require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
+				if (dol_set_user_param($db,$conf,$user,['LMDB_ROUTE_MODE'=>$day['mode']]) < 0) throw new RuntimeException('mode');
+			}
+			$_SESSION['lmdb_route_matrix'][$cacheId] = $cache;
+			$response['validationKey'] = LmdbDailyRoute::validationKey($result['routes'][0] ?? [], $order !== null);
+			$response['result'] = $result;
+			$response['loaded'] = date('H:i:s',$cache['at']);
 		}
-		$excluded = [];
-		foreach ($result['routes'] ?: [$result['failure']] as $route) {
-			$excluded += $route['excluded'];
-		}
-		$result['reports'] = LmdbRouteReportsV1::suggest($day,$future,array_keys($excluded),$siteWeather);
-		foreach ($result['routes'] as &$route) {
-			LmdbSiteWeather::attachForecasts($route,$day,$forecasts);
-			$route['price'] = $route['amount'] === null ? null : price(price2num($route['amount'],'MT'),0,$langs,1,-1,-1,$conf->currency);
-		}
-		unset($route);
-		if ($result['limited']) dol_syslog('LmdbDailyRoute bounded search attempts='.$result['attempts'],LOG_INFO);
-		if ($day['mode'] !== $mode) {
-			require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
-			if (dol_set_user_param($db,$conf,$user,['LMDB_ROUTE_MODE'=>$day['mode']]) < 0) throw new RuntimeException('mode');
-		}
-		$_SESSION['lmdb_route_matrix'][$cacheId] = $cache;
 		if (GETPOST('action','aZ09',2) === 'savedraft') {
 			require_once __DIR__.'/class/lmdbplanningroute.class.php';
 			$draft = new LmdbPlanningRoute($db);
@@ -112,9 +120,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$validationPost && !$taskPost && !
 			$response['revision'] = $draft->revision;
 			$response['heading'] = $draft->label.' · '.dol_print_date($draft->route_date,'day');
 		}
-		$response['validationKey'] = LmdbDailyRoute::validationKey($result['routes'][0] ?? [], $order !== null);
-		$response['result'] = $result;
-		$response['loaded'] = date('H:i:s',$cache['at']);
 	} catch (InvalidArgumentException $e) {
 		$response['error'] = $e->getMessage();
 	} catch (Throwable $e) {

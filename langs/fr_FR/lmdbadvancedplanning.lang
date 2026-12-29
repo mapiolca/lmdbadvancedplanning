@@ -313,3 +313,4 @@ LmdbRoute_reviewJobs=Revoir les interventions
 LmdbRoute_removeJob=Retirer cette intervention de la tournée ?
 LmdbRoute_chosen=Sélection retenue
 LmdbRoute_missingRoads=Les trajets incomplets peuvent limiter les propositions.
+LmdbRoute_rankReason=Les urgences et les retards passent en premier, puis le nombre de visites et enfin le score.

@@ -163,7 +163,10 @@
         const taskPicker=document.getElementById('routeTask');
         function controls() {
             if (!card) return;
-            if (taskPicker) taskPicker.hidden=!!editing || comparing || !!manual;
+            if (taskPicker) {
+                taskPicker.hidden=!!editing || comparing || !!manual;
+                taskPicker.style.display=taskPicker.hidden?'none':'';
+            }
             compute.hidden=!!editing || !!manual || comparing;
             compute.style.display=compute.hidden?'none':'';
             compute.disabled=dirty || pending || !day.jobs.length;
@@ -240,7 +243,7 @@
                 }
                 if (obj.services && ['place','duration'].includes(key)) {
                     input.closest('details').querySelector('summary').textContent = jobTitle(obj);
-                } else if (obj.services && key==='name') drawEditor('V'+obj.id);
+                } else if (obj.services && key==='name' && !cfg.draft) drawEditor('V'+obj.id);
                 if (after) after();
                 schedule();
             };
@@ -335,8 +338,8 @@
                         const task=elem('a',job.name);
                         task.href=cfg.taskUrl+job.taskId;
                         box.append(task);
-                        group(box,field(t('place'),job,'place','text',null,edit),field(t('fixed'),job,'lock','time'));
-                    } else group(box,field(t('name'),job,'name'),field(t('place'),job,'place','text',null,edit),
+                        group(box,field(t('place'),job,'place','text',null,cfg.draft ? null : edit),field(t('fixed'),job,'lock','time'));
+                    } else group(box,field(t('name'),job,'name'),field(t('place'),job,'place','text',null,cfg.draft ? null : edit),
                         field(t('status'),job,'status','text',{due:t('dueStatus'),urgent:t('urgent'),upcoming:t('upcoming'),ineligible:t('ineligible')}),
                         field(t('dateDue'),job,'due','date'),field(t('fixed'),job,'lock','time'),
                         field(t('minutes'),job,'duration','number'),field(t('prep'),job,'prep','number'),
@@ -478,6 +481,7 @@
                 if (manual) {data.order=manual.order;data.baseline=manual.baseline;}
                 const body = new URLSearchParams({token:cfg.token,scenario:JSON.stringify(data)});
                 if(save){body.set("action","savedraft");body.set("id",cfg.id);body.set("revision",cfg.revision);}
+                if (save && card && !manual && !comparing) body.set('prepareOnly','1');
                 if (routing) {
                     body.delete('scenario');
                     body.set('action','roadmatrix');
@@ -558,6 +562,12 @@
                     if (changed || roadsChanged) schedule(0);
                     else if (card) queued=true;
                     else status.textContent=t('roadUnchanged');
+                    return;
+                }
+                if (payload.prepared) {
+                    status.textContent=t('saved');
+                    const badge=document.getElementById('routeExcluded');
+                    if (badge) badge.textContent='';
                     return;
                 }
                 render(payload.result,payload.loaded);
@@ -657,7 +667,7 @@
                 candidates();
                 schedule();
             };
-            const row=table(results,[t('order'),t('visit'),t('place'),t('minutes'),t('fixed'),'']);
+            const row=table(results,[t('order'),t('visit'),t('place'),t('site'),t('fixed'),'']);
             if (!order.length) row(elem('span',t('none'),'opacitymedium')).cells[0].colSpan=6;
             order.forEach((id,pos)=>{
                 const job=jobs[id], actions=elem('span',null,'lr-nowrap'), commands=elem('span',null,'nowrap');
@@ -763,6 +773,7 @@
                     line.closest('table').classList.add('lr-compare');
                     if(r.overtime) line.cells[3].className='warning';
                 });
+                if (card) results.append(elem('small',t('rankReason'),'opacitymedium'));
                 if (!card) results.append(elem('p',t('scoreHelp')+' · '+result.weights.join(' / ')+' % · '+t('caution'),'opacitymedium'));
             }
             if (result.failure) {
@@ -838,7 +849,7 @@
                     });
                     sortable(box,jobs,order,editOrder);
                 }
-                if(Object.keys(r.excluded).length) {
+                if(Object.keys(r.excluded).length && (!card || comparing)) {
                     const list=details(box,t('excluded')+' ('+Object.keys(r.excluded).length+')',!card && i===0);
                     for (const [id,reason] of Object.entries(r.excluded)) {
                         const j=jobs[id],slot=result.reports[id];
