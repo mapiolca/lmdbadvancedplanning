@@ -135,11 +135,13 @@ class LmdbPlanningRoute extends CommonObject
 		if (!isset($data['jobs'])) {
 			$data['jobs'] = array();
 			$ranks = array();
-			$visits = $this->db->query('SELECT slot_code,rang,scenario FROM '.MAIN_DB_PREFIX.$this->table_element_line.' WHERE entity='.$entity.' AND fk_route='.$id.' ORDER BY input_position');
+			$visits = $this->db->query('SELECT * FROM '.MAIN_DB_PREFIX.$this->table_element_line.' WHERE entity='.$entity.' AND fk_route='.$id.' ORDER BY input_position');
 			if (!$visits) throw new RuntimeException('draft');
 			while ($visit = $this->db->fetch_object($visits)) {
 				$job = json_decode(base64_decode($visit->scenario,true),true,32,JSON_THROW_ON_ERROR);
 				if (($job['id'] ?? null) !== $visit->slot_code) throw new RuntimeException('draft');
+				unset($job['taskId']);
+				if (!empty($visit->fk_task)) $job['taskId'] = (int) $visit->fk_task;
 				$data['jobs'][] = $job;
 				if ($visit->rang > 0) $ranks[(int) $visit->rang] = $visit->slot_code;
 			}
@@ -156,6 +158,11 @@ class LmdbPlanningRoute extends CommonObject
 		while ($row = $this->db->fetch_object($res)) $links[$row->slot_code] = $row;
 		foreach ($data['jobs'] as $i=>$job) {
 			$link = $links['p'.$job['id']] ?? null;
+			if (isset($job['taskId'])) {
+				if (!$link) throw new RuntimeException('project');
+				$task = $this->db->query('SELECT rowid FROM '.MAIN_DB_PREFIX.'projet_task WHERE entity='.$entity.' AND fk_projet='.(int) $link->fk_project.' AND rowid='.(int) $job['taskId']);
+				if (!$task || !$this->db->num_rows($task)) throw new RuntimeException('task');
+			}
 			if (!$link) continue;
 			$p = new Project($this->db);
 			if ($p->fetch((int) $link->fk_project) <= 0 || (int) $p->entity !== $entity || $p->restrictedProjectArea($user,'read') <= 0) throw new RuntimeException('project');
@@ -174,7 +181,7 @@ class LmdbPlanningRoute extends CommonObject
 	/** @param array<string,mixed> $data Validated input only, before calendar enrichment.
 	 * @param array<int,string> $people
 	 */
-	public function storeDraft(User $user, int $entity, array $data, array $people, int $expected): void
+	public function storeDraft(User $user, int $entity, array $data, array $people, int $expected, int $addTask = 0): void
 	{
 		if ($user->socid || $entity < 1 || (int) $user->id <= 0 || $data['entity'] !== $entity
 			|| (!$user->hasRight('projet','creer') && !$user->hasRight('projet','all','creer'))) throw new RuntimeException('draft');
@@ -196,14 +203,22 @@ class LmdbPlanningRoute extends CommonObject
 					$depots = LmdbRouteDepots::choices($db,$entity,$mysoc);
 					if (!is_int($data['depotId'] ?? null) || ($depots[$data['depotId']] ?? '') !== $data['depot']) throw new RuntimeException('depot');
 				}
-				foreach ($old['jobs'] as $job) $existing[$job['id']] = $job['projectId'] ?? null;
+				foreach ($old['jobs'] as $job) $existing[$job['id']] = $job;
+				if ($addTask > 0) {
+					$data = $old;
+					$tasks = LmdbRouteProjects::candidates($db,$user,$entity,$data['date'],true);
+					LmdbRouteProjects::appendTask($db,$user,$entity,$data,$tasks,$addTask);
+					new LmdbDailyRoute($data,$entity);
+					$existing['K'.$addTask] = $data['jobs'][count($data['jobs'])-1];
+				}
 				$this->oldcopy = clone $this;
 			} elseif ($expected !== 0) {
 				throw new RuntimeException('conflict');
 			}
 			foreach ($data['jobs'] as $i=>$job) {
 				$project = $job['projectId'] ?? null;
-				if ($this->id > 0 && $project !== ($existing[$job['id']] ?? null)) throw new RuntimeException('project');
+				$prior = $existing[$job['id']] ?? [];
+				if ($this->id > 0 && ($project !== ($prior['projectId'] ?? null) || ($job['taskId'] ?? null) !== ($prior['taskId'] ?? null))) throw new RuntimeException('project');
 				if ($project) $links['p'.$job['id']] = array((int) $project, null);
 				unset($data['jobs'][$i]['projectId']);
 			}
@@ -257,13 +272,15 @@ class LmdbPlanningRoute extends CommonObject
 		while ($row = $db->fetch_object($res)) $remaining[$row->slot_code] = (int) $row->rowid;
 		foreach ($jobs as $i=>$job) {
 			$key = $job['id'];
+			$task = (int) ($job['taskId'] ?? 0);
+			unset($job['taskId']);
 			$payload = base64_encode(json_encode($job,JSON_THROW_ON_ERROR));
 			if (isset($remaining[$key])) {
 				$id = $remaining[$key];
 				unset($remaining[$key]);
 				if (!$db->query("UPDATE ".$table." SET rang=0,input_position=".(int) $i.",scenario='".$db->escape($payload)."' WHERE ".$scope." AND rowid=".$id)) throw new RuntimeException('draft');
 			} else {
-				if (!$db->query("INSERT INTO ".$table." (entity,fk_route,slot_code,input_position,scenario) VALUES (".$entity.",".(int) $this->id.",'".$db->escape($key)."',".(int) $i.",'".$db->escape($payload)."')")) throw new RuntimeException('draft');
+				if (!$db->query("INSERT INTO ".$table." (entity,fk_route,slot_code,input_position,scenario".($task ? ",fk_task" : "").") VALUES (".$entity.",".(int) $this->id.",'".$db->escape($key)."',".(int) $i.",'".$db->escape($payload)."'".($task ? ','.$task : '').")")) throw new RuntimeException('draft');
 				$id = (int) $db->last_insert_id($table);
 				if ($id <= 0) throw new RuntimeException('draft');
 			}

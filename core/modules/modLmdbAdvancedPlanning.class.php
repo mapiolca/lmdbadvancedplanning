@@ -93,6 +93,13 @@ class modLmdbAdvancedPlanning extends DolibarrModules
             return -1;
         }
 
+		$visits = MAIN_DB_PREFIX.'lmdbplanning_route_visit';
+		$check = $this->db->query("SHOW COLUMNS FROM ".$visits." WHERE Field = 'fk_task'");
+		if (!$check || (!$this->db->num_rows($check) && !$this->db->query('ALTER TABLE '.$visits.' ADD fk_task integer DEFAULT NULL, ADD UNIQUE INDEX uk_lmdbvisit_task (entity,fk_route,fk_task)'))) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+
 		foreach (array('note_public','note_private') as $column) {
 			$table = MAIN_DB_PREFIX.'lmdbplanning_route';
 			$check = $this->db->query("SHOW COLUMNS FROM ".$table." WHERE Field = '".$column."'");
@@ -132,10 +139,22 @@ class modLmdbAdvancedPlanning extends DolibarrModules
 
         $fields = new ExtraFields($this->db);
         $labels = $fields->fetch_name_optionals_label('projet_task');
+		if (!isset($labels['lmdb_services'])) {
+			// Make the module's originally hidden staffing field available during native task creation.
+			$sql = "UPDATE ".MAIN_DB_PREFIX."extrafields SET list='1' WHERE elementtype='projet_task' AND name='lmdb_required_staff'"
+				." AND type='int' AND label='LmdbRequiredStaff' AND list='0' AND entity=".(int) $conf->entity;
+			if (!$this->db->query($sql)) return -1;
+			$param = ['options'=>['product:ref|label:rowid::((fk_product_type:=:1) AND (entity:=:$ENTITY$))'=>null]];
+			if ($fields->addExtraField('lmdb_services','Services','chkbxlst',101,'','projet_task',0,0,'',$param,0,
+				'$user->hasRight("service","lire")','1','','',(int) $conf->entity,'products','isModEnabled("service")') < 0) {
+				$this->error = $fields->error;
+				return -1;
+			}
+		}
         if (!isset($labels['lmdb_required_staff'])) {
             $result = $fields->addExtraField(
                 'lmdb_required_staff', 'LmdbRequiredStaff', 'int', 100, '10', 'projet_task',
-                0, 0, '', '', 0, '', '0', '', '', '', 'lmdbadvancedplanning@lmdbadvancedplanning'
+                0, 0, '', '', 0, '', '1', '', '', '', 'lmdbadvancedplanning@lmdbadvancedplanning'
             );
             if ($result < 0) {
                 $this->error = $fields->error;

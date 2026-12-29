@@ -14,3 +14,19 @@ foreach (array(5,6,9) as $id) if ($p[$id]['reason'] !== 'LmdbIncomplete') exit(2
 $extended = LmdbRouteProjects::estimate(array(taskFixture(1,35999,1),taskFixture(2,36000,1),taskFixture(3,36001,1)),600);
 if ($extended[1]['reason'] || !$extended[2]['reason'] || !$extended[3]['reason']) exit(3);
 echo "Project duration OK\n";
+
+$rows = [];
+foreach ([1,2,3,4,5] as $i) {
+	$row = taskFixture(7,$i === 5 ? 28080 : 7200,2,$i === 3 ? 100 : 0);
+	$row->taskid = $i;
+	$row->label = 'Entretien';
+	$row->taskref = 'T'.$i;
+	$row->deadline = '2026-12-31 10:00:00';
+	$row->starts = $i === 4 ? '2027-01-01' : null;
+	if ($i === 5) $row->lmdb_required_staff = 1;
+	$rows[] = $row;
+}
+$tasks = LmdbRouteProjects::tasks($rows,'2026-12-30',468);
+if (array_keys($tasks) !== [1,2,5] || $tasks[1]['projectId'] !== 7 || $tasks[1]['seconds'] != 3600
+	|| $tasks[2]['due'] !== '2026-12-31' || $tasks[5]['reason'] !== 'LmdbFullDay') exit(4);
+echo "Task candidates OK\n";

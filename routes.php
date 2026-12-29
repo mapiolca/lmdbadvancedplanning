@@ -30,9 +30,10 @@ $canRoute = ($user->hasRight('projet','creer') || $user->hasRight('projet','all'
 	&& method_exists('LmdbZoningTravelService','matrix') && method_exists('LmdbZoningCompatibility','isTravelAvailable')
 	&& LmdbZoningCompatibility::isTravelAvailable();
 $validationPost = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('action','aZ09',2) === 'confirm_validate';
+$taskPost = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('action','aZ09',2) === 'addtask';
 $fieldPost = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('action','aZ09',2) === 'setroutefield';
 $watchPost = $_SERVER['REQUEST_METHOD'] === 'POST' && in_array(GETPOST('action','aZ09',2),['watchroute','stopwatch'],true);
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$validationPost && !$fieldPost && !$watchPost) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$validationPost && !$taskPost && !$fieldPost && !$watchPost) {
 	header('Content-Type: application/json; charset=utf-8');
 	header('Cache-Control: no-store');
 	$token = GETPOST('token','alpha',2);
@@ -128,10 +129,10 @@ foreach (file(__DIR__.'/langs/en_US/lmdbadvancedplanning.lang', FILE_IGNORE_NEW_
 	$strings[substr($key,10)] = $langs->transnoentities($key);
 }
 $strings['add'] = $langs->transnoentities('Add');
-$config = ['roadsAvailable'=>$canRoute,'demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,'token'=>newToken(),
+$config = ['ajax'=>!empty($conf->use_javascript_ajax),'roadsAvailable'=>$canRoute,'demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,'token'=>newToken(),
 	'currency'=>$conf->currency,'leave'=>isModEnabled('holiday')];
-$id = GETPOSTINT('id',($validationPost || $fieldPost || $watchPost) ? 2 : 0);
-if ($validationPost || $fieldPost || $watchPost) {
+$id = GETPOSTINT('id',($validationPost || $taskPost || $fieldPost || $watchPost) ? 2 : 0);
+if ($validationPost || $taskPost || $fieldPost || $watchPost) {
 	$token = GETPOST('token','alpha',2);
 	if ($id <= 0 || !is_string($token) || $token === '' || !hash_equals((string) currentToken(),$token)) accessforbidden();
 }
@@ -151,6 +152,7 @@ if ($id) {
 		$selectedDepot = -1;
 		$depots = array(-1=>$config['draft']['depot']) + $depots;
 	}
+	$config['taskUrl'] = DOL_URL_ROOT.'/projet/tasks/task.php?id=';
 	$config['id'] = $id;
 	$config['revision'] = (int) $draft->revision;
 	$canManage = $user->hasRight('projet','creer') || $user->hasRight('projet','all','creer');
@@ -158,6 +160,19 @@ if ($id) {
 	$validated = (int) $draft->status === 1;
 	$config['write'] = !$validated && $canManage;
 	require_once __DIR__.'/class/routewatch.class.php';
+	if ($taskPost) {
+		$taskId = GETPOSTINT('taskid',2);
+		if (!$config['write'] || $taskId <= 0) accessforbidden();
+		require_once __DIR__.'/class/routeprojects.class.php';
+		try {
+			$draft->storeDraft($user,$entity,$values,$config['people'],GETPOSTINT('revision',2),$taskId);
+			setEventMessages($langs->trans('RecordSaved'),null,'mesgs');
+		} catch (Throwable $e) {
+			setEventMessages($langs->trans($e->getMessage()==='conflict' ? 'LmdbRoute_conflict' : 'LmdbTaskUnavailable'),null,'errors');
+		}
+		header('Location: '.dol_buildpath('/lmdbadvancedplanning/routes.php',1).'?id='.$id.'#routeTask');
+		exit;
+	}
 	if ($validationPost) {
 		if (!$config['write']) accessforbidden();
 		try {
@@ -331,6 +346,25 @@ if ($id && $validated) {
 } else {
 	print '<template id="routeUp">'.img_up('default',0,'imgupforline').'</template><template id="routeDown">'.img_down('default',0,'imgdownforline').'</template>';
 	print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
+}
+if ($id && $config['write'] && !$edit) {
+	require_once __DIR__.'/class/routeprojects.class.php';
+	$langs->load('projects');
+	$taskOptions = [];
+	$used = array_column($values['jobs'],'taskId');
+	foreach (LmdbRouteProjects::candidates($db,$user,$entity,$values['date'],true) as $tid=>$item) {
+		if (!$item['reason'] && !in_array($tid,$used,true)) $taskOptions[$tid] = $item['label'].' · '.convertSecondToTime((int) ceil($item['seconds']),'allhourmin');
+	}
+	$return = dol_buildpath('/lmdbadvancedplanning/routes.php',1).'?id='.$id;
+	print '<form method="post" id="routeTask" action="'.$return.'">';
+	foreach (['action'=>'addtask','id'=>$id,'token'=>newToken(),'revision'=>$draft->revision] as $name=>$value) {
+		print '<input type="hidden" name="'.$name.'" value="'.dol_escape_htmltag((string) $value).'">';
+	}
+	print '<table class="noborder centpercent"><tr class="liste_titre"><td colspan="2">'.$langs->trans('LmdbRoute_addJob').'</td></tr><tr class="oddeven"><td>';
+	print '<label for="taskid">'.$langs->trans('Task').'</label> ';
+	print Form::selectarray('taskid',$taskOptions,'',1,0,0,'required',0,0,0,'','minwidth300 maxwidthonsmartphone');
+	print dolGetButtonTitle($langs->trans('NewTask'),'','fa fa-plus-circle',DOL_URL_ROOT.'/projet/tasks.php?action=create&backtopage='.urlencode($return),'',true);
+	print '</td><td class="right"><button class="button small"'.(!$taskOptions ? ' disabled' : '').'>'.$langs->trans('Add').'</button></td></tr></table></form>';
 }
 if (isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read')) print '<small class="opacitymedium"><a href="https://open-meteo.com/en/docs/meteofrance-api" target="_blank" rel="noreferrer">Open-Meteo · Météo-France</a> / <a href="https://api.met.no/" target="_blank" rel="noreferrer">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small>';
 if ($id) {

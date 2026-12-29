@@ -229,9 +229,9 @@ LmdbBulkReason=Dolibarr 20 à 24. Les anciennes versions actives de JPSUN conser
 LmdbCap=Durée estimée par projet, strictement inférieure à (heures et minutes)
 LmdbNewRoute=Nouvelle tournée
 LmdbRouteList=Liste des tournées
-LmdbEligible=Projets éligibles
+LmdbEligible=Tâches éligibles
 LmdbTeamSize=%s pers.
-LmdbEligibility=%s projet(s) au seuil ou au-dessus. %s projet(s) à compléter. Durée sur site strictement inférieure à %s.
+LmdbEligibility=%s tâche(s) au seuil ou au-dessus. %s tâche(s) à compléter (charge et effectif). Durée sur site strictement inférieure à %s.
 LmdbRefresh=Actualiser les projets
 LmdbDraftError=Création impossible. Vérifiez le dépôt, les projets et l’équipe.
 LmdbCreateDraft=Créer le brouillon
@@ -301,3 +301,5 @@ LmdbRoute_roadLookup=Compléter les trajets avec Zoning
 LmdbRoute_roadWait=Attendez la sauvegarde du brouillon.
 LmdbRoute_roadUnchanged=Aucune durée ajoutée. Vérifiez les adresses et la disponibilité du fournisseur.
 LmdbRoute_roadScope=Sélectionnez un dépôt avec adresse et de 1 à 11 interventions.
+
+LmdbTaskUnavailable=Ajout impossible. Vérifiez la tâche, sa charge et son effectif, puis actualisez la tournée.

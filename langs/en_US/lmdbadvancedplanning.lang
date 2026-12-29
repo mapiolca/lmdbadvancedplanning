@@ -226,7 +226,7 @@ LmdbBulkReason=Dolibarr 20 to 24. Older active JPSUN versions retain these actio
 LmdbCap=Estimated time per project must be less than (hours and minutes)
 LmdbNewRoute=New route
 LmdbRouteList=Route list
-LmdbEligible=Eligible projects
+LmdbEligible=Eligible tasks
 LmdbTeamSize=%s people
 LmdbEligibility=%s at or above the limit. %s incomplete. Time on site strictly below %s.
 LmdbRefresh=Refresh projects
@@ -298,3 +298,5 @@ LmdbRoute_roadLookup=Fill missing trips with Zoning
 LmdbRoute_roadWait=Wait for the draft to be saved.
 LmdbRoute_roadUnchanged=No duration added. Check addresses and routing availability.
 LmdbRoute_roadScope=Select a depot with an address and 1 to 11 visits.
+
+LmdbTaskUnavailable=Unable to add this task. Check the workload and staffing, then refresh the route.

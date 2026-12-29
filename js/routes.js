@@ -172,7 +172,7 @@
                 if (dirty) { event.preventDefault();event.returnValue=''; }
             });
             document.addEventListener('submit',event=>{
-                if (dirty && (event.target.id==='routefield' || event.target.querySelector('input[name="action"][value="builddoc"]'))) {
+                if (dirty && (event.target.id==='routeTask' || event.target.id==='routefield' || event.target.querySelector('input[name="action"][value="builddoc"]'))) {
                     event.preventDefault();
                     status.scrollIntoView({block:'center'});
                 }
@@ -295,12 +295,18 @@
             addStaff.append(' '+t('addStaff'));
             (team.querySelector('.lr-member:last-child') || team).append(addStaff);
             const jobs = details(lineForm,t('jobs')+' ('+day.jobs.length+')',open==='jobs'||open.startsWith('V'));
-            jobs.append(elem('p',t('durationHint')));
+            if (!cfg.draft) jobs.append(elem('p',t('durationHint')));
+            else jobs.hidden=!day.jobs.length;
             day.jobs.forEach((job,i)=>{
                 const box = details(jobs,jobTitle(job),open==='V'+job.id);
                 box.id='visit-'+job.id;
                 const edit = ()=>drawEditor('V'+job.id);
-                group(box,field(t('name'),job,'name'),field(t('place'),job,'place','text',null,edit),
+                if (job.taskId) {
+                    const task=elem('a',job.name);
+                    task.href=cfg.taskUrl+job.taskId;
+                    box.append(task);
+                    group(box,field(t('place'),job,'place','text',null,edit),field(t('fixed'),job,'lock','time'));
+                } else group(box,field(t('name'),job,'name'),field(t('place'),job,'place','text',null,edit),
                     field(t('status'),job,'status','text',{due:t('dueStatus'),urgent:t('urgent'),upcoming:t('upcoming'),ineligible:t('ineligible')}),
                     field(t('dateDue'),job,'due','date'),field(t('fixed'),job,'lock','time'),
                     field(t('minutes'),job,'duration','number'),field(t('prep'),job,'prep','number'),
@@ -312,24 +318,25 @@
                         elem('span',t('forecastHint'),'opacitymedium'));
                 }
                 job.services.forEach((s,k)=>{
-                    const line = group(box,field(t('service'),s,'name'),field(t('staffMin'),s,'staff','number'),
+                    const line = job.taskId ? group(box,elem('span',s.name+' · '+t('staffMin')+' '+s.staff),field(t('weather'),s,'weather','text',[...weather,'forecast'],edit)) : group(box,field(t('service'),s,'name'),field(t('staffMin'),s,'staff','number'),
                         field(t('serviceTime'),s,'minutes','number'),field(t('weather'),s,'weather','text',[...weather,'forecast'],edit));
                     if (s.weather==='forecast') {
                         group(box,...['rain','wind','gust'].map(key=>field(t(key)+' '+t('maximum')+(key==='rain'?' mm/h':' km/h'),s,key,'number')),
                             field(t('effect'),s,'effect','text',['blocked','risk']));
                     }
-                    if (job.services.length>1) line.append(button(t('remove'),()=>{job.services.splice(k,1);edit();schedule();},'trash'));
+                    if (!job.taskId && job.services.length>1) line.append(button(t('remove'),()=>{job.services.splice(k,1);edit();schedule();},'trash'));
                 });
-                box.append(button(t('addService'),()=>{job.services.push({name:t('service'),staff:1,weather:'unknown'});edit();schedule();}));
-                group(box,field(t('price')+' '+cfg.currency,job,'amount','number'),field(t('package'),job,'package'),
-                    toggle(t('included'),job,'included'),button(t('delete'),()=>{
+                if (!job.taskId) box.append(button(t('addService'),()=>{job.services.push({name:t('service'),staff:1,weather:'unknown'});edit();schedule();}));
+                if (!job.taskId) group(box,field(t('price')+' '+cfg.currency,job,'amount','number'),field(t('package'),job,'package'),toggle(t('included'),job,'included'));
+                group(box,button(t('delete'),()=>{
                         if (manual?.order.includes(job.id)) manual=null;
+                        day.alternatives=day.alternatives.filter(a=>a.id!==job.id);
                         day.jobs.splice(i,1);delete day.matrix[job.id];
                         Object.values(day.matrix).forEach(line=>delete line[job.id]);
                         drawEditor('jobs');schedule();
                     }));
             });
-            jobs.append(button(t('addJob'),()=>{
+            if (!cfg.draft) jobs.append(button(t('addJob'),()=>{
                 const id = 'J'+seq++;
                 day.jobs.push({id,name:t('visit')+' '+(day.jobs.length+1),place:'',duration:null,status:'due',windows:[[day.start,day.end]],
                     services:[{name:t('service'),staff:1,weather:'unknown'}]});
@@ -428,6 +435,8 @@
                 if (payload.token) {
                     cfg.token=payload.token;
                     if (validation) validation.elements.namedItem("token").value=cfg.token;
+                    const taskForm=document.getElementById('routeTask');
+                    if(taskForm) taskForm.elements.namedItem('token').value=payload.token;
                     const token=document.querySelector('#routefield input[name="token"]');
                     if (token) token.value=payload.token;
                     const watchToken=document.querySelector('#routeWatch input[name="token"]');
@@ -435,6 +444,8 @@
                 }
                 if(payload.revision) {
                     cfg.revision=payload.revision;
+                    const taskForm=document.getElementById('routeTask');
+                    if(taskForm) taskForm.elements.namedItem('revision').value=cfg.revision;
                     if(current===revision) dirty=false;
                     const heading=document.getElementById('routeHeading');
                     if(heading && payload.heading) heading.textContent=payload.heading;
@@ -545,16 +556,22 @@
                 }
                 if(order.length) {
                     const row=table(box,[t('order'),t('visit'),t('travel'),t('arrival'),t('windowTitle'),t('minutes'),t('staffMin'),t('dateDue'),t('weather'),t('fixed')]);
+                    const drag=cfg.ajax && typeof window.jQuery?.fn.sortable==='function';
                     const editOrder=next=>{manual={order:next,baseline:manual?.baseline??r.return};schedule(0);};
                     order.forEach((id,pos)=>{
                         const j=jobs[id],s=r.stops?.[pos],job=day.jobs.find(x=>x.id===id);
                         if (!job) return;
                         const actions=elem('span',null,'lr-nowrap');
-                        for (const delta of [-1,1]) {
+                        const shift=delta=>{
                             const target=pos+delta;
-                            const move=button(t(delta<0?'up':'down')+' · '+j.name,()=>{
-                                const next=order.slice();[next[pos],next[target]]=[next[target],next[pos]];editOrder(next);
-                            },delta<0?'arrow-up':'arrow-down');
+                            if (target<0 || target>=order.length || j.lock!==null || jobs[order[target]].lock!==null) return;
+                            const next=order.slice();
+                            [next[pos],next[target]]=[next[target],next[pos]];
+                            editOrder(next);
+                        };
+                        if (!drag) for (const delta of [-1,1]) {
+                            const target=pos+delta;
+                            const move=button(t(delta<0?'up':'down')+' · '+j.name,()=>shift(delta),delta<0?'arrow-up':'arrow-down');
                             move.className='buttonlink lineupdown';
                             move.replaceChildren(document.getElementById(delta<0?'routeUp':'routeDown').content.cloneNode(true));
                             move.disabled=target<0||target>=order.length||j.lock!==null||jobs[order[target]].lock!==null;
@@ -582,11 +599,22 @@
                             visitWeather(s||{id,weather:r.excludedWeather?.[id]||j.weather},jobs),lock);
                         line.dataset.visit=id;
                         line.cells[0].className='linecolmove tdlineupdown center';
-                        if (j.lock===null && order.length>1 && window.jQuery?.fn.sortable) {
-                            actions.append(elem('span','','fas fa-grip-vertical opacitymedium cursor-move'));
+                        if (j.lock===null && order.length>1 && drag) {
+                            const handle=elem('span','','fas fa-grip-vertical opacitymedium cursor-move');
+                            handle.tabIndex=0;
+                            handle.dataset.control=id+':move';
+                            handle.title=t('up')+' ↑ / '+t('down')+' ↓ · '+j.name;
+                            handle.setAttribute('aria-label',handle.title);
+                            handle.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown');
+                            handle.onkeydown=e=>{
+                                if (e.key!=='ArrowUp' && e.key!=='ArrowDown') return;
+                                e.preventDefault();
+                                shift(e.key==='ArrowUp'?-1:1);
+                            };
+                            actions.append(handle);
                         }
                     });
-                    if (order.length>1 && window.jQuery?.fn.sortable) {
+                    if (order.length>1 && drag) {
                         window.jQuery(box.querySelector('tbody')).sortable({
                             axis:'y', handle:'.fa-grip-vertical',
                             update() {
@@ -623,7 +651,7 @@
                 }
             });
             if (focus) {
-                const controls=Array.from(results.querySelectorAll('[data-control]:enabled'));
+                const controls=Array.from(results.querySelectorAll('[data-control]:not(:disabled)'));
                 const target=controls.find(el=>el.dataset.control===focus)
                     || controls.find(el=>el.dataset.control.split(':')[0]===focus.split(':')[0]);
                 target?.focus();

@@ -26,12 +26,12 @@ final class LmdbRouteProjects
 		return $projects;
 	}
 
-	/** @return array<int,array{label:string,seconds:float,staff:int,due:?string,reason:string}> */
-	public static function candidates($db, User $user, int $entity, string $date): array
+	/** @return array<int,array{label:string,seconds:float,staff:int,due:?string,reason:string,projectId?:int}> */
+	public static function candidates($db, User $user, int $entity, string $date, bool $byTask = false): array
 	{
 		require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
 		if ($user->socid || (!$user->hasRight('projet','lire') && !$user->hasRight('projet','all','lire'))) return array();
-		$sql = "SELECT p.ref,p.title,p.datee AS due,t.fk_projet,t.progress,t.fk_statut,t.planned_workload,e.lmdb_required_staff"
+		$sql = "SELECT p.ref,p.title,p.datee AS due,t.rowid AS taskid,t.label,t.ref AS taskref,t.datee AS deadline,t.dateo AS starts,t.fk_projet,t.progress,t.fk_statut,t.planned_workload,e.lmdb_required_staff"
 			." FROM ".MAIN_DB_PREFIX."projet p JOIN ".MAIN_DB_PREFIX."projet_task t ON t.fk_projet=p.rowid AND t.entity=p.entity"
 			." LEFT JOIN ".MAIN_DB_PREFIX."projet_task_extrafields e ON e.fk_object=t.rowid"
 			." WHERE p.entity=".$entity." AND p.fk_statut=1 AND (p.dateo IS NULL OR p.dateo <= '".$db->escape($date)."')";
@@ -45,6 +45,91 @@ final class LmdbRouteProjects
 		$rows = (static function () use ($db, $res) {
 			while ($row = $db->fetch_object($res)) yield $row;
 		})();
-		return self::estimate($rows,getDolGlobalInt('LMDBADVANCEDPLANNING_ROUTE_CAP',468));
+		$cap = getDolGlobalInt('LMDBADVANCEDPLANNING_ROUTE_CAP',468);
+		return $byTask ? self::tasks($rows,$date,$cap) : self::estimate($rows,$cap);
+	}
+
+	/** @param iterable<object> $rows
+	 * @return array<int,array{label:string,seconds:float,staff:int,due:?string,reason:string,projectId:int}>
+	 */
+	public static function tasks(iterable $rows, string $date, int $cap): array
+	{
+		$tasks = [];
+		foreach ($rows as $row) {
+			if ($row->starts && substr($row->starts,0,10) > $date) continue;
+			$pid = (int) $row->fk_projet;
+			$item = self::estimate([$row], $cap)[$pid] ?? null;
+			if (!$item) continue;
+			$item['label'] = $row->ref.' · '.$row->taskref.' · '.$row->label;
+			if ($row->deadline) $item['due'] = substr($row->deadline,0,10);
+			$item['projectId'] = $pid;
+			$tasks[(int) $row->taskid] = $item;
+		}
+		return $tasks;
+	}
+
+	/** Build the initial simulation snapshot from an authorized task, never from browser fields.
+	 * @param array<string,mixed> $day
+	 * @param array<int,array<string,mixed>> $tasks
+	 */
+	public static function appendTask($db, User $user, int $entity, array &$day, array $tasks, int $id): void
+	{
+		$item = $tasks[$id] ?? null;
+		if (!$item || $item['reason'] || count($day['jobs']) >= 32 || in_array($id,array_column($day['jobs'],'taskId'),true)) {
+			throw new InvalidArgumentException('task');
+		}
+		require_once DOL_DOCUMENT_ROOT.'/projet/class/task.class.php';
+		require_once __DIR__.'/projectsite.class.php';
+		$project = new Project($db);
+		$task = new Task($db);
+		if ($project->fetch($item['projectId']) <= 0 || (int) $project->entity !== $entity || $project->restrictedProjectArea($user,'read') <= 0
+			|| $task->fetch($id) <= 0 || (int) $task->fk_project !== (int) $project->id) throw new RuntimeException('project');
+		$place = null;
+		if (isModEnabled('societe') && $user->hasRight('societe','contact','lire') && $user->hasRight('societe','lire')) {
+			$site = LmdbProjectSite::read($project,$user,$entity)['source'];
+			if ($site && ($site->address || $site->town)) $place = dol_trunc(str_replace(["\n","\r"],' ',$site->getFullAddress(0, ', ')),60);
+		}
+		$key = 'K'.$id;
+		$services = [];
+		$weather = isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read') ? 'forecast' : 'unknown';
+		foreach (self::services($db,$task,$user,$entity) as $label) {
+			$services[] = ['name'=>dol_trunc($label,55),'staff'=>$item['staff'],'weather'=>$weather];
+		}
+		$day['jobs'][] = ['id'=>$key,'taskId'=>$id,'projectId'=>(int) $project->id,'name'=>dol_trunc($item['label'],55),
+			'place'=>$place,'duration'=>(int) ceil($item['seconds']/60),'due'=>$item['due'],'services'=>$services,
+			'status'=>$item['due'] && $item['due'] > $day['date'] ? 'upcoming' : 'due','windows'=>[[$day['start'],$day['end']]]];
+		$day['matrix'][$key] = [];
+		unset($day['order'],$day['baseline']);
+	}
+
+	/** @return list<string> */
+	private static function services($db, Task $task, User $user, int $entity): array
+	{
+		$fallback = [(string) $task->label];
+		if (!isModEnabled('service') || !$user->hasRight('service','lire')) return $fallback;
+		require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
+		$task->fetch_optionals();
+		$ids = array_filter(explode(',',(string) ($task->array_options['options_lmdb_services'] ?? '')));
+		if (!$ids) return $fallback;
+		$options = [];
+		if (isModEnabled('powerplantpv') && $user->hasRight('powerplantpv','maintenance','read')
+			&& dol_include_once('/powerplantpv/lib/powerplantpv_maintenance.lib.php') && function_exists('powerplantpvMaintenanceServiceOptions')) {
+			$options = powerplantpvMaintenanceServiceOptions();
+		}
+		$names = [];
+		foreach (array_unique($ids) as $id) {
+			if (!ctype_digit($id)) continue;
+			$product = new Product($db);
+			if ($product->fetch((int) $id) <= 0 || (int) $product->entity !== $entity || (int) $product->type !== 1) continue;
+			$labels = [];
+			if ($options) {
+				$product->fetch_optionals();
+				$selected = explode(',',(string) ($product->array_options['options_powerplantpv_maintenance_services'] ?? ''));
+				$labels = array_intersect_key($options,array_flip($selected));
+			}
+			if (!$labels) $names[] = $product->label;
+			foreach ($labels as $label) $names[] = $product->ref.' · '.$label;
+		}
+		return $names ?: $fallback;
 	}
 }

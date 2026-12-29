@@ -107,3 +107,11 @@ Le PDF numérote les étapes dans l’ordre retenu. Les tracés routiers disponi
 Les maxima météo portent sur les heures recoupant la visite. Le brouillon utilise la simulation courante. Une nouvelle validation fige cette synthèse. Les validations antérieures conservent uniquement les informations enregistrées à l’époque.
 
 Dans Trajets routiers, « Compléter les trajets avec Zoning » demande au fournisseur configuré les trajets aller et retour du dépôt et de 1 à 11 visites enregistrées. Les droits de modification du projet, de lecture et de géocodage Zoning sont requis. Les points sans localisation restent inconnus. Le brouillon conserve toutes les durées renseignées, y compris zéro. Le cache routier de l’entité fournit les tracés au PDF. Le bouton permet de reprendre un calcul partiel.
+
+### Interventions issues des tâches
+
+Réactiver le module dans chaque entité après mise à jour. La migration ajoute la clé facultative `fk_task` aux visites avec unicité par tournée. Elle rend visible l’effectif initialement masqué et crée la sélection native de services `lmdb_services` sur les tâches. Les anciennes lignes restent manuelles.
+
+Choisir une tâche commencée ou sans date de début sur un projet ouvert. La charge prévue divisée par l’effectif doit rester sous le plafond. La tournée garde une copie de travail des horaires, de la durée, du site et des contraintes pour ses simulations. Modifier une visite ne modifie pas la tâche. Le bouton + ouvre la création native puis revient au brouillon.
+
+Les services accessibles de l’entité déterminent les prestations initiales via PowerPlantPV actif et son dictionnaire de maintenance. Sinon, le service ou à défaut le libellé de la tâche est repris. Aucune durée n’est dupliquée par prestation. ClimatePlant reste en attente d’une interface publiée. La poignée utilise ↑ et ↓ au clavier.

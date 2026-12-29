@@ -4,6 +4,9 @@ Aucune version publiée.
 
 ## En développement
 
+- Création et ajout depuis les tâches ouvertes. Réactiver le module pour ajouter la liaison facultative de la visite à la tâche, afficher l’effectif et proposer les services sur la fiche tâche. Les brouillons existants sont conservés.
+- Déplacement par poignée avec Ajax et au clavier, flèches en secours.
+
 - Sur le brouillon de tournée, le formulaire des interventions apparaît sous les lignes, avant les actions.
 
 - Le pied de page natif de la tournée reste sur la page du contenu.

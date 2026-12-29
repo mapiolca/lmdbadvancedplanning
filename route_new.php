@@ -34,12 +34,12 @@ $choice = $post ? GETPOST('depot','alphanohtml',2) : (string) array_key_first($d
 $depot = is_string($choice) ? ($depots[$choice] ?? '') : '';
 if ($depot === '') setEventMessages($langs->trans('LmdbInvalidDepot'),null,'errors');
 $team = GETPOST('team','array:int',2) ?: array();
-$selected = GETPOST('projects','array:int',2) ?: array();
+$selected = GETPOST('tasks','array:int',2) ?: array();
 $people = (new LmdbRouteAvailability($db,$user,$entity))->candidates();
-$projects = LmdbRouteProjects::candidates($db,$user,$entity,$date);
+$tasks = LmdbRouteProjects::candidates($db,$user,$entity,$date,true);
 $options = array();
 $counts = array('LmdbIncomplete'=>0,'LmdbFullDay'=>0);
-foreach ($projects as $id=>$p) {
+foreach ($tasks as $id=>$p) {
 	if ($p['reason']) {
 		$counts[$p['reason']]++;
 		continue;
@@ -58,21 +58,8 @@ if ($post && $validDate && GETPOST('createDraft','alpha',2)) {
 		foreach (array_values(array_unique($team)) as $i=>$uid) {
 			$day['staff'][] = array('id'=>'T'.$i,'user'=>(int) $uid,'name'=>$people[$uid],'free'=>array(array('08:00','17:00')),'busy'=>array());
 		}
-		foreach (array_values(array_unique($selected)) as $i=>$pid) {
-			$p = $projects[$pid];
-			$project = new Project($db);
-			if ($project->fetch((int) $pid) <= 0 || (int) $project->entity !== $entity || $project->restrictedProjectArea($user,'read') <= 0) throw new RuntimeException('project');
-			$place = '';
-			if ($user->hasRight('societe','contact','lire') && $user->hasRight('societe','lire') && isModEnabled('societe')) {
-				$source = LmdbProjectSite::read($project,$user,$entity)['source'];
-				if ($source && ($source->address || $source->town)) $place = $source->getFullAddress(0, ', ');
-			}
-			$key = 'P'.$i;
-			$day['matrix'][$key] = array();
-			$day['jobs'][] = array('id'=>$key,'projectId'=>(int) $pid,'name'=>dol_trunc($p['label'],44),
-				'place'=>$place ? dol_trunc(str_replace(array(chr(10),chr(13)), ' ', $place), 60) : null,'duration'=>(int) ceil($p['seconds']/60),'due'=>$p['due'],
-				'status'=>$p['due'] && $p['due']>$date ? 'upcoming' : 'due','windows'=>array(array('08:00','17:00')),
-				'services'=>array(array('name'=>$project->ref,'staff'=>$p['staff'],'weather'=>isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read') ? 'forecast' : 'unknown')));
+		foreach (array_unique($selected) as $taskId) {
+			LmdbRouteProjects::appendTask($db,$user,$entity,$day,$tasks,(int) $taskId);
 		}
 		new LmdbDailyRoute($day,$entity);
 		$route->storeDraft($user,$entity,$day,$people,0);
@@ -93,7 +80,7 @@ print $form->selectDate($when,'rd',0,0,0,'newroute').' <button class="button sma
 print '<tr><td class="fieldrequired"><label for="depot">'.$langs->trans('LmdbRoute_depot').'</label></td><td>'.Form::selectarray('depot',$depots,$choice,0,0,0,'required',0,0,0,'','minwidth300').'</td></tr>';
 print '<tr><td>'.$langs->trans('LmdbRoute_team').'</td><td>'.Form::multiselectarray('team',$people,$team,0,0,'minwidth300',0,0,'',0,'',1).'</td></tr>';
 print '<tr><td>'.$langs->trans('LmdbEligible').' ('.count($options).')</td><td>';
-print Form::multiselectarray('projects',$options,array_intersect($selected,array_keys($options)),0,0,'minwidth300',0,0,'',0,'',1);
+print Form::multiselectarray('tasks',$options,array_intersect($selected,array_keys($options)),0,0,'minwidth300',0,0,'',0,'',1);
 print '<div class="opacitymedium">'.$langs->trans('LmdbEligibility',$counts['LmdbFullDay'],$counts['LmdbIncomplete'],convertSecondToTime(getDolGlobalInt('LMDBADVANCEDPLANNING_ROUTE_CAP',468)*60,'allhourmin')).'</div></td></tr></table>';
 print dol_get_fiche_end();
 print '<div class="center"><button type="submit" class="button" value="yes" name="createDraft">'.$langs->trans('LmdbCreateDraft').'</button> <a class="button button-cancel" href="'.$list.'">'.$langs->trans('Cancel').'</a></div></form>';
