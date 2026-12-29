@@ -63,16 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$validationPost && !$fieldPost && 
 			$excluded += $route['excluded'];
 		}
 		$result['reports'] = LmdbRouteReportsV1::suggest($day,$future,array_keys($excluded),$siteWeather);
-		$timezone = new DateTimeZone($day['timezone']);
-		$midnight = new DateTimeImmutable($day['date'],$timezone);
 		foreach ($result['routes'] as &$route) {
-			foreach ($route['stops'] as $index=>$stop) {
-				if (!isset($forecasts[$stop['id']])) continue;
-				$start = $midnight->setTime(intdiv($stop['begin'],60),$stop['begin']%60)->getTimestamp();
-				$end = $start + 60*($stop['time']-$stop['begin']);
-				$summary = LmdbSiteWeather::days($forecasts[$stop['id']],$timezone,$start,$end);
-				$route['stops'][$index]['forecast'] = $summary[$day['date']] ?? null;
-			}
+			LmdbSiteWeather::attachForecasts($route,$day,$forecasts);
 			$route['price'] = $route['amount'] === null ? null : price(price2num($route['amount'],'MT'),0,$langs,1,-1,-1,$conf->currency);
 		}
 		unset($route);
@@ -249,7 +241,12 @@ if ($id) {
 		}
 	}
 }
-llxHeader('', $langs->trans('LmdbRoutes'), '', '', 0, 0,
+$addressHead = '';
+if (isModEnabled('lmdbzoning') && dol_include_once('/lmdbzoning/class/geocoder.class.php')
+	&& method_exists('LmdbZoningGeocoder','addressScript')) {
+	$addressHead = LmdbZoningGeocoder::addressScript('route');
+}
+llxHeader($addressHead, $langs->trans('LmdbRoutes'), '', '', 0, 0,
 	['/lmdbadvancedplanning/js/routes.js?v='.filemtime(__DIR__.'/js/routes.js')],
 	['/lmdbadvancedplanning/css/routes.css?v='.filemtime(__DIR__.'/css/routes.css')]);
 if ($id) {

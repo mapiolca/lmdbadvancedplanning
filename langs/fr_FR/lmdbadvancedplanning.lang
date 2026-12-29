@@ -294,3 +294,6 @@ LmdbValidated=Validée
 LmdbRoute_confirmPlan=Valider le premier parcours affiché et figer ses horaires ? Cette action est définitive et ne réserve aucun créneau.
 LmdbRoute_incompletePlan=Toutes les visites doivent être réalisables avant validation.
 LmdbValidationError=La validation a échoué. Vérifiez le parcours et réessayez.
+LmdbRoute_limitsHint=Un seuil vide est ignoré. Un orage bloque la visite.
+LmdbRoute_routeMap=Itinéraire et météo par étape
+LmdbRoute_mapLegend=D = dépôt. Pointillés = liaison à vol d’oiseau.

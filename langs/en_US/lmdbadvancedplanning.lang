@@ -291,3 +291,6 @@ LmdbValidated=Validated
 LmdbRoute_confirmPlan=Validate the first displayed itinerary and freeze its schedule? This action is final and does not book any appointments.
 LmdbRoute_incompletePlan=All visits must be feasible before validation.
 LmdbValidationError=Validation failed. Check the itinerary and try again.
+LmdbRoute_limitsHint=Blank limits are ignored. Thunderstorms block the visit.
+LmdbRoute_routeMap=Itinerary and weather by stop
+LmdbRoute_mapLegend=D = depot. Dotted lines = straight-line links.

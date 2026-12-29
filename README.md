@@ -97,3 +97,11 @@ Pour la surveillance météo facultative, voir [le guide des tournées](docs/tou
 Le créateur disposant des droits de lecture et d’écriture projet peut valider le premier parcours affiché ou son ordre manuel. Toutes les visites doivent être réalisables. La confirmation contrôle la révision, les horaires, l’équipe, les contraintes météo et les créneaux surveillés. En cas de divergence, recharger et vérifier le parcours avant de confirmer à nouveau.
 
 La validation est définitive. La fiche et les prochains PDF utilisent le parcours figé dans le scénario. La référence et les fichiers existants sont conservés. La météo du parcours est celle de la validation. Le suivi actif reste indépendant et ne déplace aucune visite. Aucune réservation ni synchronisation externe.
+
+### Adresse des interventions et fiche de tournée
+
+Avec Zoning et son géocodeur activés, les utilisateurs autorisés peuvent choisir une adresse française après quatre caractères dans Lieu. La sélection conserve la position avec la visite. Changer le lieu efface l’ancienne position et les trajets concernés. La saisie libre reste disponible. Sans assistance, les coordonnées restent facultatives.
+
+Le PDF numérote les étapes dans l’ordre retenu. Les tracés routiers disponibles dans le cache Zoning sont continus. Les pointillés indiquent des liaisons directes, sans calcul de distance routière. Un point manquant interrompt la liaison. La carte ne charge aucune tuile. Le géocodeur configuré peut résoudre le dépôt et les sites des projets. Fond départemental simplifié hors ligne dans img/departements.json, anneaux extérieurs arrondis et bornes, IGN ADMIN EXPRESS COG 2018, Licence ouverte, via https://github.com/gregoiredavid/france-geojson.
+
+Les maxima météo portent sur les heures recoupant la visite. Le brouillon utilise la simulation courante. Une nouvelle validation fige cette synthèse. Les validations antérieures conservent uniquement les informations enregistrées à l’époque.

@@ -53,6 +53,14 @@ final class LmdbSiteWeather
 		$user = $this->user;
 		if ($this->entity < 1 || $this->entity !== (int) $conf->entity || !$user->id || $user->socid
 			|| !isModEnabled('lmdbweather') || !$user->hasRight('lmdbweather','forecast','read')) return null;
+		return $this->mapPoint($job);
+	}
+
+	/** Same authorised project resolution for maps, independent of the forecast module. */
+	public function mapPoint(array $job): ?array
+	{
+		global $conf;
+		if ($this->entity<1 || $this->entity!==(int) $conf->entity || !$this->user->id || $this->user->socid) return null;
 		if (isset($job['latitude'],$job['longitude'])) return ['latitude'=>$job['latitude'],'longitude'=>$job['longitude']];
 		if (!isset($job['latitude']) && !isset($job['longitude']) && is_int($job['projectId'] ?? null)) {
 			return $this->location($job['projectId'],$job['place'] ?? null);
@@ -131,5 +139,19 @@ final class LmdbSiteWeather
 			}
 		}
 		return $days;
+	}
+
+	/** Freeze only the forecast overlapping each visit, never client-supplied values. */
+	public static function attachForecasts(array &$route, array $day, array $forecasts): void
+	{
+		$zone = new DateTimeZone($day['timezone']);
+		$midnight = new DateTimeImmutable($day['date'],$zone);
+		foreach ($route['stops'] as $i=>$stop) {
+			if (!isset($forecasts[$stop['id']])) continue;
+			$start = $midnight->setTime(intdiv($stop['begin'],60),$stop['begin']%60)->getTimestamp();
+			$end = $start+60*($stop['time']-$stop['begin']);
+			$summary = self::days($forecasts[$stop['id']],$zone,$start,$end);
+			$route['stops'][$i]['forecast'] = $summary[$day['date']] ?? null;
+		}
 	}
 }

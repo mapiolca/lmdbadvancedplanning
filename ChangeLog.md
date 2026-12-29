@@ -4,5 +4,7 @@ Aucune version publiée.
 
 ## En développement
 
+- Recherche d’adresse IGN avec Zoning. Carte départementale des étapes et météo du créneau dans le PDF. Les nouvelles validations conservent les prévisions utilisées.
+
 - Surveillance météo facultative des tournées sur sept jours, avec vigilance à 48 h. Réactiver le module pour installer la table des créneaux et enregistrer le travail planifié, puis activer le travail souhaité.
 - Action Valider sur la fiche de tournée. Le parcours confirmé est figé dans le scénario existant, avec conservation du suivi météo. Statut visible dans la liste et les nouveaux PDF. Aucune migration.

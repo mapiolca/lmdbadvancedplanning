@@ -90,6 +90,7 @@ class LmdbPlanningRoute extends CommonObject
 		if (!$fingerprint || $fingerprint !== LmdbDailyRoute::validationKey($route)) throw new RuntimeException('conflict');
 		// Never silently retain alerts on a different time slot after re-optimisation.
 		$stored = json_decode(base64_decode($this->scenario,true),true,32,JSON_THROW_ON_ERROR);
+		LmdbSiteWeather::attachForecasts($route,$day,$forecasts);
 		$stored['confirmedRoute'] = $route;
 		if (!$db->begin()) throw new RuntimeException('draft');
 		try {

@@ -189,13 +189,28 @@
             if (options && input.selectedIndex < 0) input.selectedIndex = 0;
             if (kind === 'number') { input.min = key==='latitude' ? -90 : key==='longitude' ? -180 : 0; input.step = 'any'; }
             if (kind === 'text') input.maxLength = 100;
+            wrap.append(input);
+            let selected;
+            if (key==='place' && window.lmzAddress) {
+                input.maxLength=180;
+                window.lmzAddress(input,item=>{
+                    selected=item;
+                    input.value=item.label;
+                    input.dispatchEvent(new Event('change'));
+                });
+            }
             input.onchange = () => {
+                if (!input.isConnected) return;
                 const v = input.value;
                 obj[key] = v === '' ? null : kind === 'number' ? Number(v) : kind === 'bool' ? v === 'true' : v;
                 if ((obj===day && key==='depot') || (obj.services && key==='place')) {
                     if (key==='place') {
                         delete obj.latitude;
                         delete obj.longitude;
+                        if (selected && v===selected.label) {
+                            obj.latitude=selected.latitude;
+                            obj.longitude=selected.longitude;
+                        }
                     }
                     const id = obj===day ? 'D' : obj.id;
                     for (const [from,line] of Object.entries(day.matrix)) {
@@ -211,7 +226,6 @@
                 if (after) after();
                 schedule();
             };
-            wrap.append(input);
             return wrap;
         }
         function toggle(label, obj, key) {
@@ -289,7 +303,8 @@
                     field(t('confidence'),job,'confidence','text',['manual','low','medium','high']),toggle(t('isolated'),job,'isolated'));
                 ranges(box,t('windowTitle'),job.windows,false);
                 if (job.services.some(s=>s.weather==='forecast')) {
-                    group(box,field(t('latitude'),job,'latitude','number'),field(t('longitude'),job,'longitude','number'),
+                    if (window.lmzAddress) box.append(elem('small',t('limitsHint'),'opacitymedium'));
+                    else group(box,field(t('latitude'),job,'latitude','number'),field(t('longitude'),job,'longitude','number'),
                         elem('span',t('forecastHint'),'opacitymedium'));
                 }
                 job.services.forEach((s,k)=>{
