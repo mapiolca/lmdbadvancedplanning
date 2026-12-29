@@ -51,7 +51,13 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 		$pdf->SetAutoPageBreak(true,40);
 		$font = pdf_getPDFFont($outputlangs);
 		$foot = static function ($intermediate) use ($pdf,$outputlangs,$mysoc,$object) {
-			pdf_pagefoot($pdf,$outputlangs,'',$mysoc,12,14,297,$object,0,$intermediate,210);
+			// The native footer writes inside the margin reserved for it.
+			$pdf->SetAutoPageBreak(false,0);
+			try {
+				pdf_pagefoot($pdf,$outputlangs,'',$mysoc,12,14,297,$object,0,$intermediate,210);
+			} finally {
+				$pdf->SetAutoPageBreak(true,40);
+			}
 		};
 		$page = static function () use ($pdf,$font,$outputlangs,$object,$mysoc) {
 			$pdf->AddPage();

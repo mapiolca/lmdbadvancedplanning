@@ -4,6 +4,8 @@ Aucune version publiée.
 
 ## En développement
 
+- Le pied de page natif de la tournée reste sur la page du contenu.
+
 - Calcul des trajets manquants depuis le brouillon avec Zoning et conservation des durées saisies.
 
 - Recherche d’adresse IGN avec Zoning. Carte départementale des étapes et météo du créneau dans le PDF. Les nouvelles validations conservent les prévisions utilisées.
