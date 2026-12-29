@@ -2,11 +2,11 @@
 /** Pure daily simulation. All times after normalisation are local minutes. */
 final class LmdbDailyRoute
 {
-	/** @param array<string,mixed> $route Reject infeasible or partial proposals. */
-	public static function validationKey(array $route): string
+	/** @param array<string,mixed> $route Only an explicit choice may leave visits for another day. */
+	public static function validationKey(array $route, bool $selected = false): string
 	{
-		if (empty($route['stops']) || !empty($route['excluded']) || isset($route['error'])) return '';
-		$plan = [$route['order'], $route['team'], $route['return'], $route['unknown']];
+		if (empty($route['stops']) || (!$selected && !empty($route['excluded'])) || isset($route['error'])) return '';
+		$plan = [$route['order'], $route['team'], $route['return'], $route['unknown'], $route['excluded'] ?? []];
 		foreach ($route['stops'] as $stop) {
 			$plan[] = [$stop['id'],$stop['arrive'],$stop['begin'],$stop['time'],$stop['risk']];
 		}
@@ -130,7 +130,7 @@ final class LmdbDailyRoute
 		$depot = self::text($data['depot'] ?? null, 'depot');
 		$source = self::text($data['source'] ?? null, 'source');
 		$this->day = compact('date','start','end','breaks','tolerance','matrix','staff','depot','source');
-		self::check(is_array($data['jobs'] ?? null) && count($data['jobs']) <= 32, 'jobs');
+		self::check(is_array($data['jobs'] ?? null) && count($data['jobs']) <= 50, 'jobs');
 		$seen = [];
 		foreach ($data['jobs'] as $row) {
 			$id = self::id($row['id'] ?? null);

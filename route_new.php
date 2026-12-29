@@ -51,7 +51,7 @@ if ($post && $validDate && GETPOST('createDraft','alpha',2)) {
 	try {
 		$route = new LmdbPlanningRoute($db);
 		if ($depot === '' || strlen($depot)>180 || !$route->validateField($route->fields,'label',$depot)
-			|| count($selected)>32 || array_diff($selected,array_keys($options)) || array_diff($team,array_keys($people))) throw new InvalidArgumentException();
+			|| count($selected)>50 || array_diff($selected,array_keys($options)) || array_diff($team,array_keys($people))) throw new InvalidArgumentException();
 		$day = array('version'=>1,'entity'=>$entity,'timezone'=>date_default_timezone_get(),'date'=>$date,'mode'=>'balanced',
 			'weights'=>array(40,40,20),'depot'=>$depot,'depotId'=>(int) $choice,'start'=>'08:00','end'=>'17:00','breaks'=>array(array('12:00','13:00')),
 			'tolerance'=>0,'source'=>'manual','staff'=>array(),'jobs'=>array(),'matrix'=>array('D'=>array()),'alternatives'=>array());

@@ -13,12 +13,15 @@ function lmdbRouteBanner(LmdbPlanningRoute $object, string $tab): void
 	$files = count(dol_dir_list($object->documentDirectory(),'files',0,'','(\.meta|_preview.*\.png)$'));
 	$head = array(
 		array($url.'routes.php'.$id,$langs->trans('LmdbRouteCard'),'card'),
+		array($url.'routes.php'.$id.'&view=team',$langs->trans('ContactsAddresses'),'team'),
 		array($url.'route_note.php'.$id,$langs->trans('Notes').($notes ? ' <span class="badge">'.$notes.'</span>' : ''),'note'),
 		array($url.'route_document.php'.$id,$langs->trans('Documents').($files ? ' <span class="badge">'.$files.'</span>' : ''),'document'),
 	);
 	if (isModEnabled('agenda') && $user->hasRight('agenda','myactions','read')) {
 		$head[] = array($url.'route_agenda.php'.$id,$langs->trans('Events').'/'.$langs->trans('Agenda'),'agenda');
 	}
+	$head[] = array($url.'routes.php'.$id.'&view=roads',$langs->trans('LmdbRoute_matrix'),'roads');
+	$head[] = array($url.'routes.php'.$id.'&view=reports',$langs->trans('LmdbRoute_excluded').' <span id="routeExcluded" class="badge badge-status8">'.($object->excludedCount ?: '').'</span>','reports');
 	$h = count($head);
 	complete_head_from_modules($GLOBALS['conf'],$langs,$object,$head,$h,'lmdbplanningroute@lmdbadvancedplanning');
 	print dol_get_fiche_head($head,$tab,$langs->trans('LmdbRouteCard'),-1,'fa-route');

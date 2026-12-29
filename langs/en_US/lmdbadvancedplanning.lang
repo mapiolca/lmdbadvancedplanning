@@ -288,8 +288,8 @@ LmdbWatchSoon=Check the weather before this visit
 LmdbWatchResult=Checks %s · Alerts %s · Incomplete forecasts %s · Errors %s
 
 LmdbValidated=Validated
-LmdbRoute_confirmPlan=Validate the first displayed itinerary and freeze its schedule? This action is final and does not book any appointments.
-LmdbRoute_incompletePlan=All visits must be feasible before validation.
+LmdbRoute_confirmPlan=Validate the selected route and freeze its schedule? This is final and does not book any appointments.
+LmdbRoute_incompletePlan=Choose a feasible route before validation.
 LmdbValidationError=Validation failed. Check the itinerary and try again.
 LmdbRoute_limitsHint=Blank limits are ignored. Thunderstorms block the visit.
 LmdbRoute_routeMap=Itinerary and weather by stop
@@ -302,3 +302,11 @@ LmdbRoute_roadScope=Select a depot with an address and 1 to 11 visits.
 LmdbTaskUnavailable=Unable to add this task. Check the workload and staffing, then refresh the route.
 LmdbRoute_rules=Services and weather
 LmdbNoTasks=No other eligible tasks.
+
+LmdbRoute_propose=Suggest routes
+LmdbRoute_choose=Choose this route
+LmdbRoute_recommended=Recommended
+LmdbRoute_reviewJobs=Review all visits
+LmdbRoute_removeJob=Remove this visit from the route?
+LmdbRoute_chosen=Selected route
+LmdbRoute_missingRoads=Missing travel times may limit suggestions.

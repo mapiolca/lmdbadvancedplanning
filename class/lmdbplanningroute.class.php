@@ -19,6 +19,7 @@ class LmdbPlanningRoute extends CommonObject
 	public $route_date;
 	public $scenario;
 	public $revision = 1;
+	public int $excludedCount = 0;
 	public $fk_user_creat;
 	public $fk_user_modif;
 	public $fields = array(
@@ -87,7 +88,7 @@ class LmdbPlanningRoute extends CommonObject
 		$forecasts = (new LmdbSiteWeather($db,$user,$entity))->prepare($day);
 		$result = (new LmdbDailyRoute($day,$entity,6000,$forecasts))->solve($day['order'] ?? null);
 		$route = $result['routes'][0] ?? [];
-		if (!$fingerprint || $fingerprint !== LmdbDailyRoute::validationKey($route)) throw new RuntimeException('conflict');
+		if (!$fingerprint || $fingerprint !== LmdbDailyRoute::validationKey($route,isset($day['order']))) throw new RuntimeException('conflict');
 		// Never silently retain alerts on a different time slot after re-optimisation.
 		$stored = json_decode(base64_decode($this->scenario,true),true,32,JSON_THROW_ON_ERROR);
 		LmdbSiteWeather::attachForecasts($route,$day,$forecasts);
@@ -175,6 +176,8 @@ class LmdbPlanningRoute extends CommonObject
 			$data['staff'][$i]['user'] = (int) $link->fk_user;
 			$data['staff'][$i]['name'] = $people[$link->fk_user];
 		}
+		$this->excludedCount = isset($data['confirmedRoute']) ? count($data['confirmedRoute']['excluded'] ?? [])
+			: (isset($data['order']) ? count($data['jobs']) - count($data['order']) : 0);
 		return $data;
 	}
 

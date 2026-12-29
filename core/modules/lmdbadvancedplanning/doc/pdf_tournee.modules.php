@@ -166,7 +166,7 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 			}
 		}
 		$line($tr('returnDrive').' '.$clock($route['back']),true);
-		foreach ($route['excluded'] as $id=>$reason) $line($tr('excluded').' · '.$result['jobs'][$id]['name']);
+		if (!isset($data['confirmedRoute'])) foreach ($route['excluded'] as $id=>$reason) $line($tr('excluded').' · '.$result['jobs'][$id]['name']);
 		if (!$hidedesc && $object->note_public) $line(dol_string_nohtmltag($object->note_public));
 		if ($credits) $line(implode(' · ',array_unique($credits)));
 		$foot(0);

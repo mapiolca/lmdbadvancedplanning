@@ -88,13 +88,13 @@ Dans les réglages, Dépôts permet de créer un établissement natif même sans
 
 Recharger le module pour initialiser le modèle tournee. Le PDF recalcule la première proposition du dernier brouillon enregistré avec les disponibilités courantes. La miniature nécessite la conversion PDF native du serveur.
 
-Les visites sont des lignes du brouillon. Les anciennes simulations sont converties à la prochaine sauvegarde. Le rang zéro signifie hors ordre manuel. Un déplacement mémorise le parcours choisi sans réservation. Chaque modification valide est enregistrée automatiquement. L’ouverture reste en lecture seule. En cas de conflit, la fiche signale les modifications non enregistrées. La suppression métier du brouillon emporte ses visites et liaisons.
+Les visites sont des lignes du brouillon. Les anciennes simulations sont converties à la prochaine sauvegarde. Le rang zéro signifie hors ordre manuel. Un déplacement mémorise l’ordre de préparation sans réservation. Le crayon ouvre une seule intervention. Annuler abandonne les changements locaux. Chaque modification valide est enregistrée automatiquement. L’ouverture reste en lecture seule. En cas de conflit, la fiche signale les modifications non enregistrées. La suppression métier du brouillon emporte ses visites et liaisons.
 
 Pour la surveillance météo facultative, voir [le guide des tournées](docs/tournees.md). Après mise à jour de Weather, réactiver le module et activer le contrôle dans Travaux planifiés.
 
 ### Validation d’une tournée
 
-Le créateur disposant des droits de lecture et d’écriture projet peut valider le premier parcours affiché ou son ordre manuel. Toutes les visites doivent être réalisables. La confirmation contrôle la révision, les horaires, l’équipe, les contraintes météo et les créneaux surveillés. En cas de divergence, recharger et vérifier le parcours avant de confirmer à nouveau.
+Le créateur disposant des droits de lecture et d’écriture projet peut sélectionner jusqu’à 50 tâches, demander jusqu’à trois propositions puis retenir un parcours et le valider. Seules les visites retenues doivent être réalisables. Les autres restent consultables dans À replanifier, sans réservation ni suppression de tâche. La confirmation contrôle la révision, les horaires, l’équipe, les contraintes météo et les créneaux surveillés. En cas de divergence, recharger et vérifier le parcours avant de confirmer à nouveau.
 
 La validation est définitive. La fiche et les prochains PDF utilisent le parcours figé dans le scénario. La référence et les fichiers existants sont conservés. La météo du parcours est celle de la validation. Le suivi actif reste indépendant et ne déplace aucune visite. Aucune réservation ni synchronisation externe.
 
@@ -106,7 +106,7 @@ Le PDF numérote les étapes dans l’ordre retenu. Les tracés routiers disponi
 
 Les maxima météo portent sur les heures recoupant la visite. Le brouillon utilise la simulation courante. Une nouvelle validation fige cette synthèse. Les validations antérieures conservent uniquement les informations enregistrées à l’époque.
 
-Dans Trajets routiers, « Compléter les trajets avec Zoning » demande au fournisseur configuré les trajets aller et retour du dépôt et de 1 à 11 visites enregistrées. Les droits de modification du projet, de lecture et de géocodage Zoning sont requis. Les points sans localisation restent inconnus. Le brouillon conserve toutes les durées renseignées, y compris zéro. Le cache routier de l’entité fournit les tracés au PDF. Le bouton permet de reprendre un calcul partiel.
+Dans Trajets routiers, « Compléter les trajets avec Zoning » demande au fournisseur configuré les trajets aller et retour du dépôt et des visites enregistrées. Proposer des tournées complète aussi les durées manquantes si Zoning est disponible. Au-delà de 11 visites, les lots successifs incluent chacun le dépôt. Les liaisons entre lots restent à compléter dans Trajets routiers si elles manquent. Un temps inconnu ne vaut jamais zéro. Les droits de modification du projet, de lecture et de géocodage Zoning sont requis. Les points sans localisation restent inconnus. Le brouillon conserve toutes les durées renseignées, y compris zéro. Le cache routier de l’entité fournit les tracés au PDF. Le bouton permet de reprendre un calcul partiel.
 
 ### Interventions issues des tâches
 

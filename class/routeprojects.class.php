@@ -75,7 +75,7 @@ final class LmdbRouteProjects
 	public static function appendTask($db, User $user, int $entity, array &$day, array $tasks, int $id): void
 	{
 		$item = $tasks[$id] ?? null;
-		if (!$item || $item['reason'] || count($day['jobs']) >= 32 || in_array($id,array_column($day['jobs'],'taskId'),true)) {
+		if (!$item || $item['reason'] || count($day['jobs']) >= 50 || in_array($id,array_column($day['jobs'],'taskId'),true)) {
 			throw new InvalidArgumentException('task');
 		}
 		require_once DOL_DOCUMENT_ROOT.'/projet/class/task.class.php';

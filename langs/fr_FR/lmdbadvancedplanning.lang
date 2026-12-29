@@ -291,8 +291,8 @@ LmdbWatchSoon=Vérification météo nécessaire avant intervention
 LmdbWatchResult=Contrôles %s · Alertes %s · Prévisions incomplètes %s · Erreurs %s
 
 LmdbValidated=Validée
-LmdbRoute_confirmPlan=Valider le premier parcours affiché et figer ses horaires ? Cette action est définitive et ne réserve aucun créneau.
-LmdbRoute_incompletePlan=Toutes les visites doivent être réalisables avant validation.
+LmdbRoute_confirmPlan=Valider le parcours retenu et figer ses horaires ? Cette action est définitive et ne réserve aucun créneau.
+LmdbRoute_incompletePlan=Retenez un parcours réalisable avant de valider.
 LmdbValidationError=La validation a échoué. Vérifiez le parcours et réessayez.
 LmdbRoute_limitsHint=Un seuil vide est ignoré. Un orage bloque la visite.
 LmdbRoute_routeMap=Itinéraire et météo par étape
@@ -305,3 +305,11 @@ LmdbRoute_roadScope=Sélectionnez un dépôt avec adresse et de 1 à 11 interven
 LmdbTaskUnavailable=Ajout impossible. Vérifiez la tâche, sa charge et son effectif, puis actualisez la tournée.
 LmdbRoute_rules=Prestations et météo
 LmdbNoTasks=Aucune autre tâche éligible.
+
+LmdbRoute_propose=Proposer des tournées
+LmdbRoute_choose=Retenir cette proposition
+LmdbRoute_recommended=Recommandée
+LmdbRoute_reviewJobs=Revoir les interventions
+LmdbRoute_removeJob=Retirer cette intervention de la tournée ?
+LmdbRoute_chosen=Sélection retenue
+LmdbRoute_missingRoads=Les trajets incomplets peuvent limiter les propositions.

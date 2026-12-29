@@ -23,6 +23,17 @@ $key = LmdbDailyRoute::validationKey($plan);
 verifyRoute($key !== '' && $key === LmdbDailyRoute::validationKey(solveDay($d)['routes'][0]),'stable confirmation');
 verifyRoute(LmdbDailyRoute::validationKey([]) === '', 'reject impossible');
 verifyRoute(LmdbDailyRoute::validationKey(solveDay($d,['A'])['routes'][0]) === '', 'reject partial');
+$partial = solveDay($d,['A'])['routes'][0];
+verifyRoute(LmdbDailyRoute::validationKey($partial,true) !== '' && count($partial['excluded'])===2,'explicit subset');
+verifyRoute(LmdbDailyRoute::validationKey(solveDay($d,[])['failure'],true) === '','never freeze an empty day');
+$large = $d;
+$large['jobs'] = [];
+for ($n=1;$n<=50;$n++) {
+	$large['jobs'][] = ['id'=>'K'.$n]+$d['jobs'][0];
+	$large['matrix']['D']['K'.$n]=15;
+	$large['matrix']['K'.$n]=['D'=>15];
+}
+verifyRoute(count(solveDay($large)['routes'][0]['excluded'])===49,'50 candidates with known return trips');
 verifyRoute($key !== LmdbDailyRoute::validationKey($r['routes'][1]), 'changed sequence');
 $plan['stops'][0]['begin']++;
 verifyRoute($key !== LmdbDailyRoute::validationKey($plan),'changed schedule');
