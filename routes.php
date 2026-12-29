@@ -23,6 +23,12 @@ if (!in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) {
 	http_response_code(405);
 	exit;
 }
+$canRoute = ($user->hasRight('projet','creer') || $user->hasRight('projet','all','creer'))
+	&& isModEnabled('lmdbzoning') && $user->hasRight('lmdbzoning','lmdbzoning','read')
+	&& $user->hasRight('lmdbzoning','lmdbzoning','geocode')
+	&& dol_include_once('/lmdbzoning/class/lmdbzoningtravelservice.class.php')
+	&& method_exists('LmdbZoningTravelService','matrix') && method_exists('LmdbZoningCompatibility','isTravelAvailable')
+	&& LmdbZoningCompatibility::isTravelAvailable();
 $validationPost = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('action','aZ09',2) === 'confirm_validate';
 $fieldPost = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('action','aZ09',2) === 'setroutefield';
 $watchPost = $_SERVER['REQUEST_METHOD'] === 'POST' && in_array(GETPOST('action','aZ09',2),['watchroute','stopwatch'],true);
@@ -33,6 +39,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$validationPost && !$fieldPost && 
 	if (!is_string($token) || $token === '' || !hash_equals((string)currentToken(),$token)) accessforbidden();
 	$response = ['token'=>newToken()];
 	try {
+		if (GETPOST('action','aZ09',2) === 'roadmatrix') {
+			if (!$canRoute) accessforbidden();
+			require_once __DIR__.'/class/lmdbplanningroute.class.php';
+			$draft = new LmdbPlanningRoute($db);
+			$saved = $draft->loadDraft(GETPOSTINT('id',2),$user,$entity,$availability->candidates());
+			if ((int) $draft->status !== 0 || (int) $draft->revision !== GETPOSTINT('revision',2)) throw new RuntimeException('conflict');
+			$points = LmdbRouteMatrixV1::locations($saved,new LmdbSiteWeather($db,$user,$entity));
+			$roads = (new LmdbZoningTravelService($db))->matrix($points,$user,true);
+			$response['roads'] = $roads['matrix'];
+			echo json_encode($response,JSON_THROW_ON_ERROR);
+			$db->close();
+			exit;
+		}
 		$raw = GETPOST('scenario','none',2);
 		if (!is_string($raw) || strlen($raw)>131072) throw new InvalidArgumentException('size');
 		$input = json_decode($raw,true,24,JSON_THROW_ON_ERROR);
@@ -109,7 +128,7 @@ foreach (file(__DIR__.'/langs/en_US/lmdbadvancedplanning.lang', FILE_IGNORE_NEW_
 	$strings[substr($key,10)] = $langs->transnoentities($key);
 }
 $strings['add'] = $langs->transnoentities('Add');
-$config = ['demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,'token'=>newToken(),
+$config = ['roadsAvailable'=>$canRoute,'demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,'token'=>newToken(),
 	'currency'=>$conf->currency,'leave'=>isModEnabled('holiday')];
 $id = GETPOSTINT('id',($validationPost || $fieldPost || $watchPost) ? 2 : 0);
 if ($validationPost || $fieldPost || $watchPost) {

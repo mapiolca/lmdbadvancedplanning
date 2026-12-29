@@ -335,6 +335,17 @@
             refreshRoads = () => {
                 while (roads.children.length > 1) roads.lastChild.remove();
                 roads.append(elem('p',t('roads')));
+                if (cfg.write && cfg.roadsAvailable && day.jobs.length) {
+                    const calculate = button(t('roadLookup'), async () => {
+                        if (pending || dirty) { message.textContent=t('roadWait'); return; }
+                        calculate.disabled=true;
+                        message.textContent=t('loading');
+                        await run(false,true);
+                        calculate.disabled=false;
+                    });
+                    const message = elem('span','','opacitymedium');
+                    roads.append(calculate, message);
+                }
                 const places = {D:day.depot,...options()};
                 const matrixRow = table(roads,[t('fromTo'),...Object.values(places)]);
                 for (const [a,name] of Object.entries(places)) {
@@ -382,7 +393,7 @@
             dirty=!!cfg.write;
             timer=setTimeout(()=>run(dirty),ms);
         }
-        async function run(save=false) {
+        async function run(save=false, routing=false) {
             if (pending) {queued=true;saveQueued ||= save;return;}
             pending=true;
             const current=revision;
@@ -401,10 +412,17 @@
                 if (manual) {data.order=manual.order;data.baseline=manual.baseline;}
                 const body = new URLSearchParams({token:cfg.token,scenario:JSON.stringify(data)});
                 if(save){body.set("action","savedraft");body.set("id",cfg.id);body.set("revision",cfg.revision);}
+                if (routing) {
+                    body.delete('scenario');
+                    body.set('action','roadmatrix');
+                    body.set('id',cfg.id);
+                    body.set('revision',cfg.revision);
+                }
                 const response=await fetch(location.pathname,{method:'POST',body});
                 const payload=await response.json();
                 if (payload.token) {
                     cfg.token=payload.token;
+                    if (validation) validation.elements.namedItem("token").value=cfg.token;
                     const token=document.querySelector('#routefield input[name="token"]');
                     if (token) token.value=payload.token;
                     const watchToken=document.querySelector('#routeWatch input[name="token"]');
@@ -434,6 +452,20 @@
                 }
                 if(current!==revision) return;
                 if(payload.error) throw Error(t('invalid')+' · '+t(payload.error));
+                if (routing) {
+                    let changed=false;
+                    for (const [from,line] of Object.entries(payload.roads)) {
+                        for (const [to,value] of Object.entries(line)) {
+                            if (from===to || day.matrix[from][to]!=null || !Number.isInteger(value)) continue;
+                            day.matrix[from][to]=value;
+                            changed=true;
+                        }
+                    }
+                    refreshRoads();
+                    if (changed) schedule(0);
+                    else status.textContent=t('roadUnchanged');
+                    return;
+                }
                 render(payload.result,payload.loaded);
                 if (validation) {
                     validation.elements.namedItem('token').value=cfg.token;

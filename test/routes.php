@@ -153,4 +153,20 @@ verifyRoute($visit['2026-12-21']['slots'] === [['08:00',0,0,null,null]],'visit t
 $visit = LmdbSiteWeather::days($f['A'],$zone,$t+3600,$t+3660);
 verifyRoute($visit['2026-12-21']['kind']===6 && !isset($visit['2026-12-21']['temperatureC']),'rain, unknown temperature, previous hour excluded');
 verifyRoute(LmdbSiteWeather::days($f['A'],$zone,$t+7200,$t+7300)===[],'no forecast outside visit');
+$conf = (object) ['entity'=>1];
+$sites = new LmdbSiteWeather(null,(object) ['id'=>1,'socid'=>0],1);
+$saved = ['depotId'=>2,'depot'=>'Base — 4 rue Alfred Kastler 33380 Mios FR',
+	'jobs'=>[['id'=>'A','latitude'=>44.6,'longitude'=>-1.0],['id'=>'B']]];
+$locations = LmdbRouteMatrixV1::locations($saved,$sites);
+verifyRoute($locations === ['D'=>['address'=>'4 rue Alfred Kastler 33380 Mios FR'],
+	'A'=>['latitude'=>44.6,'longitude'=>-1.0],'B'=>[]],'depot address, visit, unknown location');
+foreach ([[],array_fill(0,12,$saved['jobs'][0])] as $jobs) {
+	$saved['jobs']=$jobs;
+	try {
+		LmdbRouteMatrixV1::locations($saved,$sites);
+		throw new RuntimeException('matrix size accepted');
+	} catch (InvalidArgumentException $e) {
+		verifyRoute($e->getMessage()==='roadScope','Zoning matrix size');
+	}
+}
 echo "$count tests OK\n";

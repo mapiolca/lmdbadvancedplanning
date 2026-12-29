@@ -31,6 +31,23 @@ final class LmdbManualRouteV1 implements LmdbRouteSourceV1
 /** Prepared directed matrix cache. Never persisted outside the caller's session. */
 final class LmdbRouteMatrixV1
 {
+	/** Only saved, authorized visits are sent to the configured router.
+	 * @param array<string,mixed> $day
+	 * @return array<string,array<string,float|string>>
+	 */
+	public static function locations(array $day, LmdbSiteWeather $sites): array
+	{
+		$address = explode(' — ', $day['depot'], 2)[1] ?? '';
+		if (!isset($day['depotId']) || $address === '' || !count($day['jobs']) || count($day['jobs']) > 11) {
+			throw new InvalidArgumentException('roadScope');
+		}
+		$points = ['D'=>['address'=>$address]];
+		foreach ($day['jobs'] as $job) {
+			$points[$job['id']] = $sites->mapPoint($job) ?? [];
+		}
+		return $points;
+	}
+
 	public static function prepare(array $day, array &$cache, int $now): array
 	{
 		$key = hash('sha256',serialize([$day['entity'],$day['source'],$day['date'],$day['depot'],array_column($day['jobs'],'place','id'),$day['matrix']]));

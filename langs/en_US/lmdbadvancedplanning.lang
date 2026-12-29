@@ -294,3 +294,7 @@ LmdbValidationError=Validation failed. Check the itinerary and try again.
 LmdbRoute_limitsHint=Blank limits are ignored. Thunderstorms block the visit.
 LmdbRoute_routeMap=Itinerary and weather by stop
 LmdbRoute_mapLegend=D = depot. Dotted lines = straight-line links.
+LmdbRoute_roadLookup=Fill missing trips with Zoning
+LmdbRoute_roadWait=Wait for the draft to be saved.
+LmdbRoute_roadUnchanged=No duration added. Check addresses and routing availability.
+LmdbRoute_roadScope=Select a depot with an address and 1 to 11 visits.

@@ -297,3 +297,7 @@ LmdbValidationError=La validation a échoué. Vérifiez le parcours et réessaye
 LmdbRoute_limitsHint=Un seuil vide est ignoré. Un orage bloque la visite.
 LmdbRoute_routeMap=Itinéraire et météo par étape
 LmdbRoute_mapLegend=D = dépôt. Pointillés = liaison à vol d’oiseau.
+LmdbRoute_roadLookup=Compléter les trajets avec Zoning
+LmdbRoute_roadWait=Attendez la sauvegarde du brouillon.
+LmdbRoute_roadUnchanged=Aucune durée ajoutée. Vérifiez les adresses et la disponibilité du fournisseur.
+LmdbRoute_roadScope=Sélectionnez un dépôt avec adresse et de 1 à 11 interventions.
