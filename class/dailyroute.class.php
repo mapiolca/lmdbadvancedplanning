@@ -2,6 +2,17 @@
 /** Pure daily simulation. All times after normalisation are local minutes. */
 final class LmdbDailyRoute
 {
+	/** @param array<string,mixed> $route Reject infeasible or partial proposals. */
+	public static function validationKey(array $route): string
+	{
+		if (empty($route['stops']) || !empty($route['excluded']) || isset($route['error'])) return '';
+		$plan = [$route['order'], $route['team'], $route['return'], $route['unknown']];
+		foreach ($route['stops'] as $stop) {
+			$plan[] = [$stop['id'],$stop['arrive'],$stop['begin'],$stop['time'],$stop['risk']];
+		}
+		return hash('sha256',json_encode($plan,JSON_THROW_ON_ERROR));
+	}
+
 	const MODES = ['balanced'=>[40,40,20], 'travel'=>[70,20,10], 'due'=>[20,70,10]];
 	private $day;
 	private $jobs = [];

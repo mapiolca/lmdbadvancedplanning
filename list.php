@@ -27,7 +27,13 @@ $page = max(0,GETPOSTINT('page'));
 $reset = GETPOSTISSET('button_removefilter') || GETPOSTISSET('button_removefilter_x');
 $date = $reset ? null : GETPOSTDATE('rd');
 $param = '';
-$where = ' FROM '.MAIN_DB_PREFIX.'lmdbplanning_route t WHERE t.entity='.(int) $conf->entity.' AND t.status=0 AND t.fk_user_creat='.(int) $user->id;
+$where = ' FROM '.MAIN_DB_PREFIX.'lmdbplanning_route t WHERE t.entity='.(int) $conf->entity.' AND t.status IN (0,1) AND t.fk_user_creat='.(int) $user->id;
+$filterStatus = $reset ? '' : GETPOST('search_status','alpha');
+$statuses = ['0'=>$langs->trans('Draft'),'1'=>$langs->trans('LmdbValidated')];
+if (in_array($filterStatus,['0','1'],true)) {
+	$where .= ' AND t.status='.(int) $filterStatus;
+	$param .= '&search_status='.$filterStatus;
+}
 foreach (array('ref','label') as $field) {
 	$search[$field] = $reset ? '' : GETPOST('search_'.$field,'alphanohtml');
 	if ($search[$field] !== '') {
@@ -43,7 +49,7 @@ $count = $db->query('SELECT COUNT(*) AS nb'.$where);
 if (!$count) accessforbidden();
 $total = (int) $db->fetch_object($count)->nb;
 if ($page*$limit >= $total) $page = 0;
-$res = $db->query('SELECT t.rowid,t.ref,t.route_date,t.label'.$where.$db->order($sortfield,$sortorder).$db->plimit($limit,$page*$limit));
+$res = $db->query('SELECT t.rowid,t.ref,t.route_date,t.label,t.status'.$where.$db->order($sortfield,$sortorder).$db->plimit($limit,$page*$limit));
 if (!$res) accessforbidden();
 $num = $db->num_rows($res);
 $canCreate = $user->hasRight('projet','creer') || $user->hasRight('projet','all','creer');
@@ -62,6 +68,7 @@ foreach ($visible as $key=>$field) {
 	print '<td class="liste_titre">';
 	$name = substr($key,2);
 	if (isset($search[$name])) print '<input class="flat maxwidth125" name="search_'.$name.'" value="'.dol_escape_htmltag($search[$name]).'">';
+	if ($name === 'status') print Form::selectarray('search_status',[''=>$langs->trans('All')]+$statuses,$filterStatus,0,0,0,'',0,0,0,'','minwidth100');
 	if ($name === 'route_date') print $form->selectDate($date ?: -1,'rd',0,0,1,'searchFormList');
 	print '</td>';
 }
@@ -73,6 +80,7 @@ print '</tr>';
 while ($row = $db->fetch_object($res)) {
 	$object->id = (int) $row->rowid;
 	$object->ref = $row->ref;
+	$object->status = (int) $row->status;
 	print '<tr class="oddeven">'.($left ? '<td></td>' : '');
 	foreach ($visible as $key=>$field) {
 		print '<td>'.match ($key) {

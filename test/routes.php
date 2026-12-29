@@ -18,6 +18,14 @@ foreach (['D','A','B','C'] as $id) $d['matrix'][$id] = ['D'=>20,'A'=>10,'B'=>20,
 $r = solveDay($d);
 verifyRoute(count($r['routes']) === 3 && count(array_unique(array_map('serialize',array_column($r['routes'],'order')))) === 3,'three');
 verifyRoute($r === solveDay($d),'stable');
+$plan = $r['routes'][0];
+$key = LmdbDailyRoute::validationKey($plan);
+verifyRoute($key !== '' && $key === LmdbDailyRoute::validationKey(solveDay($d)['routes'][0]),'stable confirmation');
+verifyRoute(LmdbDailyRoute::validationKey([]) === '', 'reject impossible');
+verifyRoute(LmdbDailyRoute::validationKey(solveDay($d,['A'])['routes'][0]) === '', 'reject partial');
+verifyRoute($key !== LmdbDailyRoute::validationKey($r['routes'][1]), 'changed sequence');
+$plan['stops'][0]['begin']++;
+verifyRoute($key !== LmdbDailyRoute::validationKey($plan),'changed schedule');
 $x=$d; $x['jobs'][1]['amount']=10000;
 verifyRoute(array_column(solveDay($x)['routes'],'rank') === array_column($r['routes'],'rank'),'price');
 foreach (['travel','due','custom'] as $mode) {

@@ -91,3 +91,9 @@ Recharger le module pour initialiser le modèle tournee. Le PDF recalcule la pre
 Les visites sont des lignes du brouillon. Les anciennes simulations sont converties à la prochaine sauvegarde. Le rang zéro signifie hors ordre manuel. Un déplacement mémorise le parcours choisi sans réservation. Chaque modification valide est enregistrée automatiquement. L’ouverture reste en lecture seule. En cas de conflit, la fiche signale les modifications non enregistrées. La suppression métier du brouillon emporte ses visites et liaisons.
 
 Pour la surveillance météo facultative, voir [le guide des tournées](docs/tournees.md). Après mise à jour de Weather, réactiver le module et activer le contrôle dans Travaux planifiés.
+
+### Validation d’une tournée
+
+Le créateur disposant des droits de lecture et d’écriture projet peut valider le premier parcours affiché ou son ordre manuel. Toutes les visites doivent être réalisables. La confirmation contrôle la révision, les horaires, l’équipe, les contraintes météo et les créneaux surveillés. En cas de divergence, recharger et vérifier le parcours avant de confirmer à nouveau.
+
+La validation est définitive. La fiche et les prochains PDF utilisent le parcours figé dans le scénario. La référence et les fichiers existants sont conservés. La météo du parcours est celle de la validation. Le suivi actif reste indépendant et ne déplace aucune visite. Aucune réservation ni synchronisation externe.

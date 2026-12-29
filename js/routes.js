@@ -9,14 +9,14 @@
         const locale = document.documentElement.lang.replace('_','-') || undefined;
         const score = new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1});
         const dateLabel = iso => new Date(iso+'T12:00:00').toLocaleDateString(locale);
-        function confirmReplace(apply) {
+        function confirmReplace(apply, message=t('replace'), title=t('manual')) {
             const $ = window.jQuery;
             if (!$?.fn.dialog) {
-                if (window.confirm(t('replace'))) apply();
+                if (window.confirm(message)) apply();
                 return;
             }
-            const dialog = $(elem('div',t('replace'))).dialog({
-                modal:true, title:t('manual'), close(){ dialog.dialog('destroy').remove(); },
+            const dialog = $(elem('div',message)).dialog({
+                modal:true, title, close(){ dialog.dialog('destroy').remove(); },
                 buttons:[
                     {text:t('no'),click(){ dialog.dialog('close'); }},
                     {text:t('yes'),click(){ dialog.dialog('close'); apply(); }}
@@ -154,6 +154,16 @@
         }
         const weather = ['unknown', 'indoor', 'safe', 'risk', 'blocked'];
         let dirty=false;
+        const validation=document.getElementById('routeValidate');
+        const validateButton=validation?.querySelector('button');
+        if (validateButton) validateButton.onclick=()=>{
+            const current=revision;
+            confirmReplace(()=>{
+                if (dirty || pending || current!==revision || validateButton.disabled) return;
+                validateButton.disabled=true;
+                validation.requestSubmit();
+            },t('confirmPlan'),validateButton.textContent);
+        };
         if (cfg.write) {
             window.addEventListener('beforeunload',event=>{
                 if (dirty) { event.preventDefault();event.returnValue=''; }
@@ -348,6 +358,7 @@
         }
         function schedule(ms = 80) {
             revision++;
+            if (validateButton) validateButton.disabled=true;
             const watchButton=document.querySelector('#routeWatch button');
             if (watchButton) watchButton.disabled=true;
             clearTimeout(timer);
@@ -409,6 +420,13 @@
                 if(current!==revision) return;
                 if(payload.error) throw Error(t('invalid')+' · '+t(payload.error));
                 render(payload.result,payload.loaded);
+                if (validation) {
+                    validation.elements.namedItem('token').value=cfg.token;
+                    validation.elements.namedItem('revision').value=cfg.revision;
+                    validation.elements.namedItem('plan').value=payload.validationKey || '';
+                    validateButton.disabled=!payload.validationKey || dirty;
+                    validateButton.title=validateButton.disabled?t('incompletePlan'):t('confirmPlan');
+                }
                 if(payload.revision) status.textContent=t("saved")+" · "+status.textContent;
             } catch(e) {
                 if(current===revision){

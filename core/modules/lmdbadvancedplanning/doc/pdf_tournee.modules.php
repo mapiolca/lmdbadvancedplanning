@@ -22,10 +22,15 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 		$people = $availability->candidates();
 		$data = $object->loadDraft((int) $object->id,$user,$entity,$people);
 		$day = (new LmdbManualRouteV1($data,$entity,date_default_timezone_get()))->day();
-		$day['staff'] = $availability->apply($day['staff'],$day['date'],$people);
-		$siteWeather = new LmdbSiteWeather($this->db,$user,$entity);
-		$result = (new LmdbDailyRoute($day,$entity,6000,$siteWeather->prepare($day)))->solve($data['order'] ?? null);
-		$route = $result['routes'][0] ?? null;
+		if ((int) $object->status === 1) {
+			$route = $data['confirmedRoute'];
+			$result = ['jobs'=>array_column($data['jobs'],null,'id')];
+		} else {
+			$day['staff'] = $availability->apply($day['staff'],$day['date'],$people);
+			$siteWeather = new LmdbSiteWeather($this->db,$user,$entity);
+			$result = (new LmdbDailyRoute($day,$entity,6000,$siteWeather->prepare($day)))->solve($data['order'] ?? null);
+			$route = $result['routes'][0] ?? null;
+		}
 		if (!$route || !$route['stops']) return -1;
 
 		$dir = $object->documentDirectory();
@@ -48,7 +53,7 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 		$page = static function () use ($pdf,$font,$outputlangs,$object,$mysoc) {
 			$pdf->AddPage();
 			$pdf->SetFont($font,'B',14);
-			$pdf->MultiCell(182,9,$outputlangs->convToOutputCharset($outputlangs->transnoentities('LmdbRouteCard').' '.$object->ref.' · '.$outputlangs->transnoentities('Draft').' · '.dol_print_date($object->route_date,'day',false,$outputlangs)));
+			$pdf->MultiCell(182,9,$outputlangs->convToOutputCharset($outputlangs->transnoentities('LmdbRouteCard').' '.$object->ref.' · '.$outputlangs->transnoentities((int) $object->status === 1 ? 'LmdbValidated' : 'Draft').' · '.dol_print_date($object->route_date,'day',false,$outputlangs)));
 			$pdf->SetFont($font,'',10);
 			$pdf->MultiCell(182,6,$outputlangs->convToOutputCharset($mysoc->name.' · '.$pdf->getPage()));
 		};
@@ -65,14 +70,14 @@ class pdf_tournee extends ModelePDFLmdbPlanningRoute
 				$pdf->MultiCell(182,6,$content);
 			}
 		};
-		$line($tr('notice'));
+		if (!(int) $object->status) $line($tr('notice'));
 		$line($tr('depot').' · '.$day['depot'],true);
 		$line($tr('team').' · '.implode(', ',$route['team']));
 		$line($tr('start').' '.$day['start'].'    '.$tr('return').' '.$clock($route['return']).'    '.$tr('travel').' '.$clock($route['travel']).'    '.$tr('site').' '.$clock($route['site']),true);
 		foreach ($route['stops'] as $i=>$stop) {
 			$job = $result['jobs'][$stop['id']];
 			$line(($i+1).'. '.$clock($stop['begin']).' – '.$clock($stop['time']).'   '.$job['name'],true);
-			$line($job['place'].' · '.$tr('arrival').' '.$clock($stop['arrive']));
+			$line(($job['place'] ?? '').' · '.$tr('arrival').' '.$clock($stop['arrive']));
 			if (!$hidedetails) foreach ($stop['weather'] as $entry) {
 				$text = $entry[0].' · '.$tr($entry[1]);
 				if (!empty($entry[2]['storm'])) $text .= ' · '.$tr('storm');

@@ -286,3 +286,8 @@ LmdbWatchWorse=Weather risk increased
 LmdbWatchClear=Weather risk cleared
 LmdbWatchSoon=Check the weather before this visit
 LmdbWatchResult=Checks %s · Alerts %s · Incomplete forecasts %s · Errors %s
+
+LmdbValidated=Validated
+LmdbRoute_confirmPlan=Validate the first displayed itinerary and freeze its schedule? This action is final and does not book any appointments.
+LmdbRoute_incompletePlan=All visits must be feasible before validation.
+LmdbValidationError=Validation failed. Check the itinerary and try again.

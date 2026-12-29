@@ -23,9 +23,10 @@ if (!in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) {
 	http_response_code(405);
 	exit;
 }
+$validationPost = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('action','aZ09',2) === 'confirm_validate';
 $fieldPost = $_SERVER['REQUEST_METHOD'] === 'POST' && GETPOST('action','aZ09',2) === 'setroutefield';
 $watchPost = $_SERVER['REQUEST_METHOD'] === 'POST' && in_array(GETPOST('action','aZ09',2),['watchroute','stopwatch'],true);
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$fieldPost && !$watchPost) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$validationPost && !$fieldPost && !$watchPost) {
 	header('Content-Type: application/json; charset=utf-8');
 	header('Cache-Control: no-store');
 	$token = GETPOST('token','alpha',2);
@@ -94,6 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$fieldPost && !$watchPost) {
 			$response['revision'] = $draft->revision;
 			$response['heading'] = $draft->label.' · '.dol_print_date($draft->route_date,'day');
 		}
+		$response['validationKey'] = LmdbDailyRoute::validationKey($result['routes'][0] ?? []);
 		$response['result'] = $result;
 		$response['loaded'] = date('H:i:s',$cache['at']);
 	} catch (InvalidArgumentException $e) {
@@ -117,8 +119,8 @@ foreach (file(__DIR__.'/langs/en_US/lmdbadvancedplanning.lang', FILE_IGNORE_NEW_
 $strings['add'] = $langs->transnoentities('Add');
 $config = ['demo'=>$demo,'people'=>$availability->candidates(),'text'=>$strings,'token'=>newToken(),
 	'currency'=>$conf->currency,'leave'=>isModEnabled('holiday')];
-$id = GETPOSTINT('id',($fieldPost || $watchPost) ? 2 : 0);
-if ($fieldPost || $watchPost) {
+$id = GETPOSTINT('id',($validationPost || $fieldPost || $watchPost) ? 2 : 0);
+if ($validationPost || $fieldPost || $watchPost) {
 	$token = GETPOST('token','alpha',2);
 	if ($id <= 0 || !is_string($token) || $token === '' || !hash_equals((string) currentToken(),$token)) accessforbidden();
 }
@@ -140,24 +142,37 @@ if ($id) {
 	}
 	$config['id'] = $id;
 	$config['revision'] = (int) $draft->revision;
-	$config['write'] = $user->hasRight('projet','creer') || $user->hasRight('projet','all','creer');
+	$canManage = $user->hasRight('projet','creer') || $user->hasRight('projet','all','creer');
 	$values = $config['draft'];
+	$validated = (int) $draft->status === 1;
+	$config['write'] = !$validated && $canManage;
 	require_once __DIR__.'/class/routewatch.class.php';
+	if ($validationPost) {
+		if (!$config['write']) accessforbidden();
+		try {
+			$draft->validateRoute($user,$entity,GETPOSTINT('revision',2),$config['people'],GETPOST('plan','aZ09',2));
+			setEventMessages($langs->trans('RecordSaved'),null,'mesgs');
+		} catch (Throwable $e) {
+			setEventMessages($langs->trans(['conflict'=>'LmdbRoute_conflict','watchChanged'=>'LmdbRoute_watchChanged'][$e->getMessage()] ?? 'LmdbValidationError'),null,'errors');
+		}
+		header('Location: '.dol_buildpath('/lmdbadvancedplanning/routes.php',1).'?id='.$id);
+		exit;
+	}
 	$watch = new LmdbRouteWatch($db);
 	$scheduled = $watch->registered($entity);
 	$canForecast = isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read');
 	$ready = $canForecast && $scheduled !== null && LmdbRouteWatch::available();
 	if ($watchPost) {
 		$enable = GETPOST('action','aZ09',2) === 'watchroute';
-		if (!$config['write'] || $scheduled === null || ($enable && !$ready)) accessforbidden();
+		if (!$canManage || $scheduled === null || ($enable && !$ready)) accessforbidden();
 		try {
 			$windows = [];
 			if ($enable) {
 				$day = (new LmdbManualRouteV1($values,$entity,$zone))->day();
 				$day['staff'] = $availability->apply($day['staff'],$day['date'],$config['people']);
 				$sites = new LmdbSiteWeather($db,$user,$entity);
-				$result = (new LmdbDailyRoute($day,$entity,6000,$sites->prepare($day)))->solve($values['order'] ?? null);
-				$windows = LmdbRouteWatch::windows($day,$result['routes'][0]['stops'] ?? [],$sites,dol_now());
+				if (!$validated) $result = (new LmdbDailyRoute($day,$entity,6000,$sites->prepare($day)))->solve($values['order'] ?? null);
+				$windows = LmdbRouteWatch::windows($day,($validated ? $values['confirmedRoute']['stops'] : ($result['routes'][0]['stops'] ?? [])),$sites,dol_now());
 			}
 			$watch->configure($draft,$user,GETPOSTINT('revision',2),$windows);
 			setEventMessages($langs->trans('RecordSaved'),null,'mesgs');
@@ -295,17 +310,29 @@ if ($id) {
 	print load_fiche_titre($langs->trans('LmdbRoutes'),$comparison.'<a href="'.dol_buildpath('/lmdbadvancedplanning/planning.php',1).'">'.$langs->trans('LmdbPlanning').'</a>','project');
 }
 if ($id && $scheduled !== null) require __DIR__.'/lib/routewatch.tpl.php';
-print '<template id="routeUp">'.img_up('default',0,'imgupforline').'</template><template id="routeDown">'.img_down('default',0,'imgdownforline').'</template>';
-print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
+if ($id && $validated) {
+	require __DIR__.'/lib/route_validated.tpl.php';
+} else {
+	print '<template id="routeUp">'.img_up('default',0,'imgupforline').'</template><template id="routeDown">'.img_down('default',0,'imgdownforline').'</template>';
+	print '<section id="lmdb-routes" data-config="'.dol_escape_htmltag(json_encode($config,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE)).'"></section>';
+}
 if (isModEnabled('lmdbweather') && $user->hasRight('lmdbweather','forecast','read')) print '<small class="opacitymedium"><a href="https://open-meteo.com/en/docs/meteofrance-api" target="_blank" rel="noreferrer">Open-Meteo · Météo-France</a> / <a href="https://api.met.no/" target="_blank" rel="noreferrer">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small>';
 if ($id) {
 	print '<div class="tabsAction">';
 	$action = '';
 	$parameters = array('id'=>$id);
 	$hookmanager->executeHooks('addMoreActionsButtons',$parameters,$object,$action);
-	print '<button type="button" class="butAction" id="routeCompute">'.$langs->trans('LmdbRoute_calculate').'</button></div>';
+	if (!$validated) print '<button type="button" class="butAction" id="routeCompute">'.$langs->trans('LmdbRoute_calculate').'</button>';
+	if ($config['write'] && !$edit) {
+		print '<form method="post" class="inline-block" id="routeValidate" action="'.dol_buildpath('/lmdbadvancedplanning/routes.php',1).'">';
+		foreach (['id'=>$id,'revision'=>$draft->revision,'token'=>newToken(),'action'=>'confirm_validate','plan'=>''] as $name=>$value) {
+			print '<input type="hidden" name="'.$name.'" value="'.dol_escape_htmltag((string) $value).'">';
+		}
+		print '<button type="button" class="butAction" disabled>'.$langs->trans('Validate').'</button></form>';
+	}
+	print '</div>';
 	print '<div class="fichecenter"><div class="fichehalfleft">';
-	lmdbRouteDocuments($draft,$config['write']);
+	lmdbRouteDocuments($draft,$canManage);
 	$form->showLinkedObjectBlock($draft);
 	print '</div><div class="fichehalfright">';
 	if (isModEnabled('agenda') && $user->hasRight('agenda','myactions','read')) {

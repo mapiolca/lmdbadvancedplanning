@@ -66,7 +66,7 @@ final class LmdbRouteWatch
 		if (!$db->begin()) throw new RuntimeException('draft');
 		try {
 			$res = $db->query('SELECT rowid FROM '.MAIN_DB_PREFIX.'lmdbplanning_route WHERE entity='.$entity.' AND rowid='.$id
-				.' AND revision='.$expected.' AND status=0 AND fk_user_creat='.(int) $user->id.' FOR UPDATE');
+				.' AND revision='.$expected.' AND status IN (0,1) AND fk_user_creat='.(int) $user->id.' FOR UPDATE');
 			if (!$res || !$db->fetch_object($res)) throw new RuntimeException('conflict');
 			$res = $db->query('SELECT revision FROM '.$table.' WHERE '.$scope.' FOR UPDATE');
 			if (!$res) throw new RuntimeException('draft');
@@ -116,7 +116,7 @@ final class LmdbRouteWatch
 		$now = dol_now();
 		$last = $checked = $alerts = $unknown = $errors = 0;
 		$join = MAIN_DB_PREFIX.'lmdbplanning_watch w INNER JOIN '.MAIN_DB_PREFIX.'lmdbplanning_route r'
-			.' ON r.entity=w.entity AND r.rowid=w.fk_route AND r.revision=w.revision AND r.status=0';
+			.' ON r.entity=w.entity AND r.rowid=w.fk_route AND r.revision=w.revision AND r.status IN (0,1)';
 		$where = ' WHERE w.entity='.$entity.' AND w.starts_at>'.$now.' AND w.starts_at<='.($now+self::WEEK);
 		do {
 			$res = $this->db->query('SELECT w.*,r.fk_user_creat FROM ' .$join.$where.' AND w.rowid>'.$last.' ORDER BY w.rowid LIMIT 100');

@@ -32,7 +32,7 @@ if ($active && $canForecast) {
 	print '</table></div>';
 }
 print '</div>';
-if ($config['write'] && ($ready || $rows)) {
+if ($canManage && ($ready || $rows)) {
 	$stop = $active || !$ready;
 	print '<form method="post" id="routeWatch" data-active="'.(int) $active.'" action="'.dol_buildpath('/lmdbadvancedplanning/routes.php',1).'">';
 	foreach (['id'=>$id,'revision'=>$draft->revision,'token'=>newToken(),'action'=>$stop?'stopwatch':'watchroute'] as $key=>$value) {

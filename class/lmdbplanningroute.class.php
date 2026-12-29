@@ -64,7 +64,61 @@ class LmdbPlanningRoute extends CommonObject
 	public function getLibStatut($mode = 5)
 	{
 		global $langs;
-		return dolGetStatus($langs->trans('Draft'), $langs->trans('Draft'), '', 'status0', $mode);
+		$validated = (int) $this->status === 1;
+		$text = $langs->trans($validated ? 'LmdbValidated' : 'Draft');
+		return dolGetStatus($text,$text,'',$validated ? 'status4' : 'status0',$mode);
+	}
+
+	/** Freeze the accepted itinerary only. Never copy calendar entries into the snapshot.
+	 * @param array<int,string> $people
+	 */
+	public function validateRoute(User $user, int $entity, int $expected, array $people, string $fingerprint): void
+	{
+		global $conf;
+		if ($entity < 1 || $entity !== (int) $conf->entity || !$user->id || $user->socid
+			|| (!$user->hasRight('projet','lire') && !$user->hasRight('projet','all','lire'))
+			|| (!$user->hasRight('projet','creer') && !$user->hasRight('projet','all','creer'))) throw new RuntimeException('access');
+		$db = $this->db;
+		$id = (int) $this->id;
+		$data = $this->loadDraft($id,$user,$entity,$people);
+		if ((int) $this->status !== 0 || (int) $this->revision !== $expected) throw new RuntimeException('conflict');
+		$day = (new LmdbManualRouteV1($data,$entity,date_default_timezone_get()))->day();
+		$day['staff'] = (new LmdbRouteAvailability($db,$user,$entity))->apply($day['staff'],$day['date'],$people);
+		$forecasts = (new LmdbSiteWeather($db,$user,$entity))->prepare($day);
+		$result = (new LmdbDailyRoute($day,$entity,6000,$forecasts))->solve($day['order'] ?? null);
+		$route = $result['routes'][0] ?? [];
+		if (!$fingerprint || $fingerprint !== LmdbDailyRoute::validationKey($route)) throw new RuntimeException('conflict');
+		// Never silently retain alerts on a different time slot after re-optimisation.
+		$stored = json_decode(base64_decode($this->scenario,true),true,32,JSON_THROW_ON_ERROR);
+		$stored['confirmedRoute'] = $route;
+		if (!$db->begin()) throw new RuntimeException('draft');
+		try {
+			$res = $db->query('SELECT revision FROM '.MAIN_DB_PREFIX.$this->table_element.' WHERE rowid='.$id.' AND entity='.$entity
+				.' AND status=0 AND fk_user_creat='.(int) $user->id.' FOR UPDATE');
+			if (!$res || !($row = $db->fetch_object($res)) || (int) $row->revision !== $expected) throw new RuntimeException('conflict');
+			$watch = new LmdbRouteWatch($db);
+			if ($watch->registered($entity) !== null) {
+				$times = $db->query('SELECT slot_code,starts_at,ends_at FROM '.MAIN_DB_PREFIX.'lmdbplanning_watch WHERE entity='.$entity.' AND fk_route='.$id.' AND revision='.$expected.' FOR UPDATE');
+				if (!$times) throw new RuntimeException('draft');
+				$stops = array_column($route['stops'],null,'id');
+				$date = new DateTimeImmutable($day['date'],new DateTimeZone($day['timezone']));
+				while ($time = $db->fetch_object($times)) {
+					$stop = $stops[$time->slot_code] ?? null;
+					if (!$stop || $date->setTime(intdiv($stop['begin'],60),$stop['begin']%60)->getTimestamp() !== (int) $time->starts_at
+						|| (int) $time->ends_at-(int) $time->starts_at !== 60*($stop['time']-$stop['begin'])) throw new RuntimeException('watchChanged');
+				}
+			}
+			$this->oldcopy = clone $this;
+			$this->scenario = base64_encode(json_encode($stored,JSON_THROW_ON_ERROR));
+			$this->status = 1;
+			// Revision identifies the unchanged itinerary monitored by the weather job.
+			$this->context['trigger_reason'] = 'status_change';
+			$this->context['changed_fields'] = ['status'];
+			if ($this->updateCommon($user) <= 0 || !$db->commit()) throw new RuntimeException('draft');
+		} catch (Throwable $e) {
+			$db->rollback();
+			throw $e;
+		}
 	}
 
 	/** @param array<int,string> $people
@@ -72,7 +126,7 @@ class LmdbPlanningRoute extends CommonObject
 	 */
 	public function loadDraft(int $id, User $user, int $entity, array $people): array
 	{
-		if ($id < 1 || $this->fetchCommon($id, null, ' AND t.entity='.$entity.' AND t.status=0 AND t.fk_user_creat='.(int) $user->id, 1) <= 0) {
+		if ($id < 1 || $this->fetchCommon($id, null, ' AND t.entity='.$entity.' AND t.status IN (0,1) AND t.fk_user_creat='.(int) $user->id, 1) <= 0) {
 			throw new RuntimeException('draft');
 		}
 		$data = json_decode(base64_decode($this->scenario, true), true, 32, JSON_THROW_ON_ERROR);
@@ -126,6 +180,7 @@ class LmdbPlanningRoute extends CommonObject
 		$db = $this->db;
 		if (!$db->begin()) throw new RuntimeException('draft');
 		try {
+			unset($data['confirmedRoute']);
 			$links = array();
 			$existing = array();
 			if ($this->id > 0) {

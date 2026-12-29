@@ -289,3 +289,8 @@ LmdbWatchWorse=Aggravation du risque météo
 LmdbWatchClear=Fin du risque météo
 LmdbWatchSoon=Vérification météo nécessaire avant intervention
 LmdbWatchResult=Contrôles %s · Alertes %s · Prévisions incomplètes %s · Erreurs %s
+
+LmdbValidated=Validée
+LmdbRoute_confirmPlan=Valider le premier parcours affiché et figer ses horaires ? Cette action est définitive et ne réserve aucun créneau.
+LmdbRoute_incompletePlan=Toutes les visites doivent être réalisables avant validation.
+LmdbValidationError=La validation a échoué. Vérifiez le parcours et réessayez.
