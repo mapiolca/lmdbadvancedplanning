@@ -78,7 +78,7 @@ final class LmdbRoutePrintMap
 				if ($x>18 && $x<111 && $y>$top+4 && $y<$top+60) $pdf->Text($x-2,$y,$code);
 			}
 		}
-		$pdf->Text(16,$top+1,'N ↑');
+		$pdf->Text(16,$top+1,'N');
 		$km = 10 ** floor(log10(27*111.2/$scale));
 		foreach ([5,2] as $factor) if ($km*$factor*$scale/111.2<=27) {
 			$km *= $factor;
